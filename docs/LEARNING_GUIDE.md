@@ -30,7 +30,7 @@ Photo bytes use local disk by default. Setting `PHOTO_STORAGE_DRIVER=s3` switche
 Read the root `package.json` first. It defines the two npm workspaces and the commands used to start each half. Then read `client/src/main.jsx`, `server/src/server.js`, and `server/src/app.js`.
 
 - `main.jsx` creates the React root and installs browser routing and the account context.
-- `server.js` connects to MongoDB before listening for requests and closes the server cleanly on shutdown.
+- `server.js` connects to MongoDB before listening for requests, bounds request lifetimes, and closes the server cleanly on shutdown. A ten-second fallback closes lingering connections so a deploy is not stuck indefinitely during termination.
 - `app.js` installs Express middleware, routes, static assets, and the final error handler.
 - `client/vite.config.js` sends browser API calls to the backend during development.
 
