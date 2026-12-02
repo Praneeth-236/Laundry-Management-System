@@ -1,0 +1,104 @@
+# Washday product plan
+
+This plan turns Washday from a manual clothing tracker into a guided laundry handoff and return system for hostel residents and shared homes. The order matters: the reliable workflow comes first, then computer vision assists it.
+
+## Product promise
+
+Residents should be able to photograph a pile of clothes, confirm the pieces Washday recognizes from their closet, hand over a sealed laundry bag, and later scan returned pieces one by one. Washday should show what has been received, what is still expected, and what needs attention.
+
+AI suggestions are never accepted silently. Every uncertain match has a confirmation step and every workflow has a manual fallback. A photo is evidence for a suggestion, not proof that an item is present.
+
+## Feasibility decisions
+
+| Request | Decision | First safe implementation |
+| --- | --- | --- |
+| Photograph 10 or more clothes before sending | Implementable | Upload one image or a small set of images; detect candidate garments; match against the resident's active closet; confirm the selection before creating a laundry cycle. |
+| Identify pieces from the closet | Implementable with confidence limits | Use the resident's private closet photos and metadata as the candidate set. Return `matched`, `uncertain`, and `not_found` results with confidence and a reason. |
+| Analyze clothes while they are removed from the return bag | Implementable as guided live scanning | Capture one item per camera step, classify it against the expected in-laundry set, and update progress immediately. Keep manual selection and QR fallback. Continuous video recognition is a later experiment. |
+| Know that nothing is missing | Partly implementable | Show `returned`, `still expected`, and `needs review`. The system can prove that every expected item was scanned; it cannot prove an unseen item is physically absent. |
+| Reminder at 5:30 PM on assigned laundry day | Implementable | Store timezone and reminder preferences, enqueue an idempotent reminder for the user's local 17:30, and send through a transactional email provider. |
+| Gmail login | Implementable | Add Google Identity Services/OIDC for sign-in with `openid`, `email`, and `profile`. Do not request Gmail mailbox access for login. |
+| Send reminders through the user's Gmail account | Possible but not the default | Requires Gmail OAuth consent and the `gmail.send` scope. Use a transactional sender for the product by default; request Gmail send access only as an explicit opt-in. |
+| Trademarked, non-vibe-coded UI | Implementable | Establish a small Washday design system, then redesign the handoff and return flows around one strong action per screen. Generate visual directions before coding the final UI. |
+
+## Delivery checklist
+
+### Phase 0 — product and design foundation
+
+- [ ] Write the resident journey: prepare bag → hand over → receive → resolve exceptions.
+- [ ] Define the state machine: `available`, `selected`, `in_laundry`, `returned`, `missing`, `needs_review`.
+- [ ] Decide the visual direction and lock the Washday tokens: type, colors, spacing, radii, status colors, motion, and illustration style.
+- [ ] Design mobile-first screens for Handoff, Live Return Scan, Missing Items, and Reminder Settings.
+- [ ] Add accessibility rules: keyboard operation, visible focus, reduced motion, camera permission explanation, and non-camera fallback.
+
+### Phase 1 — make the manual workflow excellent
+
+- [ ] Replace the current checkbox-heavy laundry page with a two-step Handoff flow.
+- [ ] Add a review screen showing selected pieces, count, and a clear confirmation action.
+- [ ] Add a Return session document with expected items, returned items, started/finished times, and operator notes.
+- [ ] Add an explicit `needs_review` outcome instead of forcing a false returned/missing decision.
+- [ ] Add tests for partial return, duplicate scans, retry after network loss, and session completion.
+
+### Phase 2 — bulk photo intake
+
+- [ ] Add a private upload endpoint for a handoff photo set with size, type, and quota limits.
+- [ ] Send images to an image-capable classifier through a server-side adapter; never expose provider keys in React.
+- [ ] Match detections only against the signed-in resident's active closet.
+- [ ] Return structured candidates: item ID, label, confidence, bounding box when available, and review reason.
+- [ ] Build a confirmation UI where the resident accepts, rejects, or chooses another closet item.
+- [ ] Store the accepted selection and model metadata for auditability, with a retention policy for raw images.
+- [ ] Add a provider-free fake adapter for tests and local learning.
+
+### Phase 3 — guided return scanning
+
+- [ ] Add camera permission and capture UI using one item per step.
+- [ ] Limit the candidate set to the current return session's expected items.
+- [ ] Show progress such as `6 of 10 returned`, confidence, and the remaining expected pieces.
+- [ ] Require confirmation below the confidence threshold.
+- [ ] Make scan actions idempotent so retries cannot return an item twice.
+- [ ] Add a manual picker and a printed/QR fallback for poor lighting or similar garments.
+- [ ] Finish the session only when every expected item is returned or explicitly marked missing/needs review.
+
+### Phase 4 — identity and reminders
+
+- [ ] Add Google OAuth callback, state/nonce validation, verified email mapping, and account-linking rules.
+- [ ] Keep password login and recovery available as an alternative.
+- [ ] Add timezone and reminder time to profile preferences; default to `17:30` in the chosen timezone.
+- [ ] Add a durable reminder job/outbox with a unique key `(user, local_date, reminder_type)`.
+- [ ] Send through SMTP or a transactional provider and record delivery status without logging message contents.
+- [ ] Add unsubscribe/pause controls and tests around daylight-saving transitions.
+
+### Phase 5 — production release
+
+- [ ] Configure private object storage for handoff and closet photos.
+- [ ] Configure model-provider limits, spend alerts, redaction/retention, and failure fallback.
+- [ ] Configure SMTP, Google OAuth credentials, HTTPS redirect URIs, and secret rotation.
+- [ ] Run backup/restore and account deletion drills including stored images and AI metadata.
+- [ ] Add monitoring for scan latency, classifier failures, reminder delivery, and unresolved return sessions.
+- [ ] Pilot with fictional data, then a small consenting hostel group before wider launch.
+
+## Proposed data model additions
+
+```text
+LaundryHandoff
+  owner, imageKeys[], selectedItemIds[], status, createdAt, confirmedAt
+  detections[{ imageKey, label, candidateItemIds[], selectedItemId, confidence, reviewState }]
+
+ReturnSession
+  owner, handoffId, expectedItemIds[], returnedItemIds[], status
+  scans[{ itemId, imageKey, confidence, method, scannedAt }]
+  startedAt, finishedAt, notes
+
+ReminderJob
+  owner, localDate, timezone, type, scheduledFor, status, sentAt, attempts
+  unique(owner, localDate, type)
+```
+
+## What we should build first
+
+1. Phase 1 manual Handoff and Return session, because it creates the correct data model and user experience without model uncertainty.
+2. Phase 4 Google sign-in and 17:30 reminders, because they remove repeated manual work and are independent of computer vision.
+3. Phase 2 bulk photo suggestions with a fake adapter and review UI.
+4. Phase 3 guided return scanning, followed by a measured pilot and accuracy evaluation.
+
+This ordering keeps the product useful even when camera permissions, lighting, provider quotas, or model confidence are imperfect.

@@ -4,6 +4,8 @@
 
 Start with the day-to-day personal laundry workflow that works for a hostel resident or anyone in a shared home. Then solve the larger shared-room problem: prevent wasted trips, clarify which machines are free, and give residents a fair way to coordinate access.
 
+The detailed next-generation workflow is tracked in [PRODUCT_PLAN.md](PRODUCT_PLAN.md). It deliberately builds a reliable manual handoff and return session before adding computer-vision suggestions.
+
 ## Current MERN milestone
 
 - Personal accounts, secure server-side sessions, CSRF protection.

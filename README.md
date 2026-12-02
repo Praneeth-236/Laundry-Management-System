@@ -23,6 +23,8 @@ The Render blueprint explicitly uses `DEPLOYMENT_MODE=demo`. A real deployment m
 - Mark items missing, report laundry losses, and mark found items again.
 - See a dashboard of available, missing, and in-laundry items.
 
+The next product direction is documented in the [Washday product plan](docs/PRODUCT_PLAN.md): bulk photo handoff, guided return scanning, Google sign-in, 17:30 reminders, and the visual redesign checklist.
+
 ## Stack
 
 - **MongoDB 8** stores account, clothing, laundry-event, and session documents.
