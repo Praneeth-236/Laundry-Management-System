@@ -59,7 +59,10 @@ You need Node.js 22.12 or newer in the 22.x line, npm, and Docker Desktop.
    docker compose up -d mongo
    npm run db:init
    npm run db:migrate
+   npm run db:seed:demo
    ```
+
+   This creates the fictional `demo_resident` account and sample clothing for a local walkthrough. The command is refused outside development demo mode.
 
    Wait until `localhost:27017` is elected primary. `docker compose exec mongo mongosh --quiet --eval "rs.status().myState"` should print `1`.
 
