@@ -90,6 +90,18 @@ after(async () => {
   await rm(process.env.UPLOAD_DIR, { recursive: true, force: true });
 });
 
+test("liveness succeeds independently from database readiness", async () => {
+  const response = await fetch(`${baseUrl}/api/health/live`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok" });
+});
+
+test("readiness reports the database connection", async () => {
+  const response = await fetch(`${baseUrl}/api/health`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok", database: "connected" });
+});
+
 test("registration requires CSRF and rotates the session", async () => {
   const signedOut = await call(resident, "GET", "/auth/me?token=must-not-be-logged");
   assert.equal(signedOut.response.status, 200);

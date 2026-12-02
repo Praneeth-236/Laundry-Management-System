@@ -103,7 +103,9 @@ The export is a point-in-time copy and excludes photo contents. Account deletion
 
 ## Health and errors
 
-`GET /api/health` is public and reports whether Express can see the Mongoose connection. A disconnected database returns HTTP 503.
+`GET /api/health/live` is public and reports whether the Node process can answer HTTP requests. It does not depend on MongoDB, so use it for host liveness checks.
+
+`GET /api/health` is public and reports whether Express can see the Mongoose connection. A disconnected database returns HTTP 503, so use it as the readiness check before routing user traffic.
 
 Common status codes:
 
