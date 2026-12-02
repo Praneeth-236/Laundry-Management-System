@@ -19,6 +19,8 @@ flowchart LR
 
 In development, Vite serves React on port `5173` and forwards `/api` to Express on port `4000`. In a built deployment, Express serves `client/dist` and the API from the same origin. MongoDB holds application records and server-side login sessions.
 
+To create repeatable fictional data for a local walkthrough, run `npm run db:seed:demo` after MongoDB is running. It creates the `demo_resident` account and four clothing items, and is deliberately refused unless `NODE_ENV=development` and `DEPLOYMENT_MODE=demo`. The seed is idempotent, so running it again does not duplicate items. The password is printed by the command for local learning only; never use these demo credentials for a real deployment.
+
 Photo bytes use local disk by default. Setting `PHOTO_STORAGE_DRIVER=s3` switches the server to a private S3-compatible bucket; MongoDB stores only the generated object key. The browser never receives a public bucket URL: an authenticated request loads the item under the signed-in owner's ID, then the server streams the object with private cache headers.
 
 ## Learn it in this order
