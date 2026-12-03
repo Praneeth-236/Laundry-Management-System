@@ -61,8 +61,8 @@ AI suggestions are never accepted silently. Every uncertain match has a confirma
 
 ### Phase 4 — identity and reminders
 
-- [ ] Add Google OAuth callback, state/nonce validation, verified email mapping, and account-linking rules.
-- [ ] Keep password login and recovery available as an alternative.
+- [x] Add Google OAuth callback, state/nonce validation, verified email mapping, and account-linking rules.
+- [x] Keep password login and recovery available as an alternative; Google-only accounts can add a password after recent sign-in.
 - [ ] Add timezone and reminder time to profile preferences; default to `17:30` in the chosen timezone.
 - [ ] Add a durable reminder job/outbox with a unique key `(user, local_date, reminder_type)`.
 - [ ] Send through SMTP or a transactional provider and record delivery status without logging message contents.
@@ -77,9 +77,12 @@ AI suggestions are never accepted silently. Every uncertain match has a confirma
 - [ ] Add monitoring for scan latency, classifier failures, reminder delivery, and unresolved return sessions.
 - [ ] Pilot with fictional data, then a small consenting hostel group before wider launch.
 
-## Proposed data model additions
+## Data model additions
 
 ```text
+LaundrySession (implemented)
+  owner, eventIds[], expectedItemCount, status, startedAt, finishedAt
+
 LaundryHandoff
   owner, imageKeys[], selectedItemIds[], status, createdAt, confirmedAt
   detections[{ imageKey, label, candidateItemIds[], selectedItemId, confidence, reviewState }]
@@ -93,6 +96,8 @@ ReminderJob
   owner, localDate, timezone, type, scheduledFor, status, sentAt, attempts
   unique(owner, localDate, type)
 ```
+
+`ReturnSession` is the planned computer-vision scanning model. The current `LaundrySession` groups manual item events and derives progress from those events; it does not store camera scans.
 
 ## What we should build first
 

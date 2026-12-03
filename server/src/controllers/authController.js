@@ -6,11 +6,13 @@ import { emailService } from "../services/email.js";
 import { issueRecoveryToken } from "../services/recoveryTokens.js";
 import { credentialsSchema, registrationSchema } from "../validation/schemas.js";
 
-function rotateSession(req, userId) {
+export function rotateSession(req, userId, authMethod = "password") {
   return new Promise((resolve, reject) => {
     req.session.regenerate((error) => {
       if (error) return reject(error);
       req.session.userId = userId.toString();
+      req.session.authMethod = authMethod;
+      req.session.authenticatedAt = Date.now();
       req.session.save((saveError) => saveError ? reject(saveError) : resolve());
     });
   });
@@ -46,8 +48,8 @@ export async function login(req, res) {
   const parsed = credentialsSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, "Invalid username or password.", "INVALID_CREDENTIALS");
   const { username, password } = parsed.data;
-  const user = await User.findOne({ usernameNormalized: username.toLowerCase() }).select("+passwordHash");
-  const matches = user ? await bcrypt.compare(password, user.passwordHash) : false;
+  const user = await User.findOne({ usernameNormalized: username.toLowerCase() }).select("+passwordHash +googleSubject");
+  const matches = user?.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
   if (!matches) throw new HttpError(401, "Invalid username or password.", "INVALID_CREDENTIALS");
   await rotateSession(req, user._id);
   res.json({ user: userView(user) });
@@ -55,7 +57,7 @@ export async function login(req, res) {
 
 export async function currentUser(req, res) {
   if (!req.session.userId) return res.json({ user: null });
-  const user = await User.findById(req.session.userId);
+  const user = await User.findById(req.session.userId).select("+passwordHash +googleSubject");
   if (!user) {
     req.session.destroy(() => {});
     return res.json({ user: null });

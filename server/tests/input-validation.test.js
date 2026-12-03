@@ -49,6 +49,7 @@ test("password changes require confirmation to match", () => {
   const body = { currentPassword: "old password", newPassword: "new password long", confirmPassword: "new password long" };
   assert.equal(passwordChangeSchema.safeParse(body).success, true);
   assert.equal(passwordChangeSchema.safeParse({ ...body, confirmPassword: "different password" }).success, false);
+  assert.equal(passwordChangeSchema.safeParse({ newPassword: "new password long", confirmPassword: "new password long" }).success, true);
 });
 
 test("registration normalizes and validates a recovery email address", () => {

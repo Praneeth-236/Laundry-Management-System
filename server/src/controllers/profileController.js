@@ -10,7 +10,18 @@ import { LaundryEvent } from "../models/LaundryEvent.js";
 import { LaundrySession } from "../models/LaundrySession.js";
 import { HttpError } from "../utils/httpError.js";
 import { userView } from "../services/userView.js";
-import { currentPasswordSchema, passwordChangeSchema, recoveryEmailUpdateSchema, scheduleSchema } from "../validation/schemas.js";
+import { accountDeletionSchema, passwordChangeSchema, recoveryEmailUpdateSchema, scheduleSchema } from "../validation/schemas.js";
+
+const recentAuthenticationWindowMs = 5 * 60 * 1000;
+
+function hasRecentGoogleAuthentication(req, user) {
+  const age = Date.now() - req.session.authenticatedAt;
+  return Boolean(user.googleSubject)
+    && req.session.authMethod === "google"
+    && Number.isFinite(req.session.authenticatedAt)
+    && age >= 0
+    && age <= recentAuthenticationWindowMs;
+}
 
 export async function updateSchedule(req, res) {
   const parsed = scheduleSchema.safeParse(req.body);
@@ -28,10 +39,14 @@ export async function updateSchedule(req, res) {
 export async function changePassword(req, res) {
   const parsed = passwordChangeSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, parsed.error.issues.map((issue) => issue.message).join(" "), "INVALID_PASSWORD");
-  const user = await User.findById(req.session.userId).select("+passwordHash");
+  const user = await User.findById(req.session.userId).select("+passwordHash +googleSubject");
   if (!user) throw new HttpError(404, "Account not found.", "USER_NOT_FOUND");
-  if (!await bcrypt.compare(parsed.data.currentPassword, user.passwordHash)) {
-    throw new HttpError(400, "Current password is incorrect.", "INVALID_CURRENT_PASSWORD");
+  if (user.passwordHash) {
+    if (!parsed.data.currentPassword || !await bcrypt.compare(parsed.data.currentPassword, user.passwordHash)) {
+      throw new HttpError(400, "Current password is incorrect.", "INVALID_CURRENT_PASSWORD");
+    }
+  } else if (!hasRecentGoogleAuthentication(req, user)) {
+    throw new HttpError(401, "Sign in with Google again before setting a password.", "RECENT_SIGN_IN_REQUIRED");
   }
   user.passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
   await user.save();
@@ -41,10 +56,14 @@ export async function changePassword(req, res) {
 export async function updateRecoveryEmail(req, res) {
   const parsed = recoveryEmailUpdateSchema.safeParse(req.body);
   if (!parsed.success) throw new HttpError(400, "Enter a valid email and your current password.", "INVALID_EMAIL");
-  const user = await User.findById(req.session.userId).select("+passwordHash");
+  const user = await User.findById(req.session.userId).select("+passwordHash +googleSubject");
   if (!user) throw new HttpError(404, "Account not found.", "USER_NOT_FOUND");
-  if (!await bcrypt.compare(parsed.data.currentPassword, user.passwordHash)) {
-    throw new HttpError(400, "Current password is incorrect.", "INVALID_CURRENT_PASSWORD");
+  if (user.passwordHash) {
+    if (!await bcrypt.compare(parsed.data.currentPassword, user.passwordHash)) {
+      throw new HttpError(400, "Current password is incorrect.", "INVALID_CURRENT_PASSWORD");
+    }
+  } else if (!hasRecentGoogleAuthentication(req, user)) {
+    throw new HttpError(401, "Sign in with Google again before changing your recovery email.", "RECENT_SIGN_IN_REQUIRED");
   }
   if (user.email?.toLowerCase() === parsed.data.email && user.emailVerifiedAt) {
     return res.json({ message: "That recovery email is already verified.", user: userView(user) });
@@ -98,12 +117,16 @@ export async function exportAccount(req, res) {
 }
 
 export async function deleteAccount(req, res) {
-  const parsed = currentPasswordSchema.safeParse(req.body);
-  if (!parsed.success) throw new HttpError(400, "Enter your current password to delete your account.", "INVALID_PASSWORD");
-  const user = await User.findById(req.session.userId).select("+passwordHash");
+  const parsed = accountDeletionSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, "Confirm account deletion with your password or a recent Google sign-in.", "INVALID_PASSWORD");
+  const user = await User.findById(req.session.userId).select("+passwordHash +googleSubject");
   if (!user) throw new HttpError(404, "Account not found.", "USER_NOT_FOUND");
-  if (!await bcrypt.compare(parsed.data.currentPassword, user.passwordHash)) {
-    throw new HttpError(400, "Current password is incorrect.", "INVALID_CURRENT_PASSWORD");
+  if (user.passwordHash) {
+    if (!parsed.data.currentPassword || !await bcrypt.compare(parsed.data.currentPassword, user.passwordHash)) {
+      throw new HttpError(400, "Current password is incorrect.", "INVALID_CURRENT_PASSWORD");
+    }
+  } else if (!hasRecentGoogleAuthentication(req, user)) {
+    throw new HttpError(401, "Sign in with Google again before deleting your account.", "RECENT_SIGN_IN_REQUIRED");
   }
   const items = await ClothingItem.find({ owner: user._id }).select("photoKey").lean();
   const photoKeys = items.map((item) => item.photoKey).filter((key) => typeof key === "string" && path.basename(key) === key);

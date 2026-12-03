@@ -15,15 +15,16 @@ The Render blueprint explicitly uses `DEPLOYMENT_MODE=demo`. A real deployment m
 ## What you can do
 
 - Create an account and manage a private clothing inventory.
+- Sign in with Google when the deployment has OAuth credentials configured; Gmail inbox access is not requested.
 - Verify a recovery email and reset a forgotten password when SMTP delivery is configured.
 - Search and categorize clothing, including custom categories.
 - Upload private clothing photos.
 - Choose your laundry days.
-- Send one or more items to a laundry cycle and track each return.
+- Review a handoff, then see returned, missing, and still-expected counts for each laundry session.
 - Mark items missing, report laundry losses, and mark found items again.
 - See a dashboard of available, missing, and in-laundry items.
 
-The next product direction is documented in the [Washday product plan](docs/PRODUCT_PLAN.md): bulk photo handoff, guided return scanning, Google sign-in, 17:30 reminders, and the visual redesign checklist.
+The next product direction is documented in the [Washday product plan](docs/PRODUCT_PLAN.md): bulk photo handoff and guided return scanning to build on the new session progress, plus timezone-aware 17:30 reminders.
 
 ## Stack
 

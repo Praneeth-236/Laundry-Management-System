@@ -35,6 +35,29 @@ test("production config accepts the deployed HTTPS application URL", () => {
   assert.equal(output, "https://washday-demo.onrender.com");
 });
 
+test("Google OAuth configuration requires both credentials and uses the public origin", () => {
+  const partial = { ...baseEnvironment, GOOGLE_CLIENT_ID: "client-id", PUBLIC_APP_URL: "https://washday.example" };
+  assert.throws(() => execFileSync(process.execPath, ["--input-type=module", "--eval", importEnvironment], {
+    env: partial,
+    encoding: "utf8",
+    stdio: "pipe",
+  }), (error) => {
+    assert.equal(error.status, 1);
+    assert.match(error.stderr.toString(), /GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together/);
+    return true;
+  });
+
+  const complete = { ...baseEnvironment, GOOGLE_CLIENT_ID: "client-id", GOOGLE_CLIENT_SECRET: "server-secret", PUBLIC_APP_URL: "https://washday.example" };
+  const output = execFileSync(process.execPath, ["--input-type=module", "--eval", inspectEnvironment], {
+    env: complete,
+    encoding: "utf8",
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+  });
+  const config = JSON.parse(output);
+  assert.equal(config.GOOGLE_CLIENT_ID, "client-id");
+  assert.equal(config.GOOGLE_CLIENT_SECRET, "server-secret");
+});
+
 test("demo mode permits intentionally limited demo integrations", () => {
   const output = execFileSync(process.execPath, ["--input-type=module", "--eval", inspectEnvironment], {
     env: { ...baseEnvironment, DEPLOYMENT_MODE: "demo", PUBLIC_APP_URL: "https://washday-demo.onrender.com" },

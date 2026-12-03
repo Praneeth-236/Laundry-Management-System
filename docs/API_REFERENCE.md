@@ -17,9 +17,12 @@ The API is JSON under `/api`. During development, Vite proxies this prefix to Ex
 | Method | Path | Login required | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/auth/csrf` | No | Create/return this browser session's CSRF token |
+| GET | `/api/auth/providers` | No | Report enabled sign-in providers without exposing secrets |
 | GET | `/api/auth/me` | No | Return `{ user }`; `user` is `null` when signed out |
 | POST | `/api/auth/register` | No | Create an account and sign it in |
 | POST | `/api/auth/login` | No | Verify credentials and rotate the session ID |
+| GET | `/api/auth/google/start` | No | Begin server-side Google OpenID Connect sign-in |
+| GET | `/api/auth/google/callback` | No | Validate OAuth state, exchange the code, verify the ID token, and establish a session |
 | POST | `/api/auth/logout` | No | Destroy the session and clear its cookie |
 | POST | `/api/auth/email/verification/request` | Yes | Send a verification link for the signed-in account |
 | POST | `/api/auth/email/verification/confirm` | No | Verify an email with `{ "token": "..." }` |
@@ -27,6 +30,8 @@ The API is JSON under `/api`. During development, Vite proxies this prefix to Ex
 | POST | `/api/auth/password-reset/complete` | No | Set a new password with the one-time token |
 
 Register accepts `{ "username": "sam_1", "email": "sam@example.test", "password": "a long passphrase" }`; login accepts `{ "username": "sam_1", "password": "a long passphrase" }`. Usernames are 3-20 letters, numbers, or underscores. Email is trimmed and normalized to lowercase. Passwords are 12-72 characters and no more than 72 UTF-8 bytes for bcrypt compatibility. Authentication and recovery attempts are rate limited by IP. Password reset gives the same response for known and unknown addresses.
+
+Google sign-in is available only when both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are configured. It requests only the OpenID Connect `openid`, `email`, and `profile` scopes; it does not request access to the Gmail mailbox. The server creates random state, nonce, and PKCE values in the session, exchanges the authorization code on the backend, verifies the signed ID token and its audience, issuer, expiry, verified email, and nonce, then rotates the session ID. A matching verified email can link to an existing Washday account. New Google accounts can add a password only after a recent Google sign-in.
 
 Email verification and password reset require SMTP settings. Without SMTP, account registration and normal laundry use still work, but verification and password recovery return `503 EMAIL_NOT_CONFIGURED`. Configure `SMTP_HOST`, `SMTP_FROM`, and `PUBLIC_APP_URL`; authenticated SMTP providers also need `SMTP_USER` and `SMTP_PASSWORD`. Verification and reset tokens are one-time, expire after 30 minutes, and are stored only as SHA-256 hashes. The emailed links carry the token in the URL fragment so it is not sent in the HTTP request.
 
@@ -39,6 +44,8 @@ Example current-user response:
     "username": "sam_1",
     "email": "sam@example.test",
     "emailVerified": false,
+    "hasPassword": true,
+    "googleConnected": false,
     "laundryDays": ["Monday", "Thursday"],
     "categories": []
   }

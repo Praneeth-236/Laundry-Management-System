@@ -7,6 +7,7 @@ export const credentialsSchema = z.object({
   username: z.string().trim().min(3).max(20).regex(/^[A-Za-z0-9_]+$/),
   password: passwordSchema,
 }).strict();
+export const googleAuthorizationCodeSchema = z.object({ code: z.string().min(1).max(4096), state: z.string().min(32).max(128) }).strict();
 
 const emailSchema = z.string().trim().email().max(254).transform((email) => email.toLowerCase());
 export const registrationSchema = credentialsSchema.extend({ email: emailSchema }).strict();
@@ -22,7 +23,7 @@ export const passwordResetSchema = z.object({
 });
 export const recoveryEmailUpdateSchema = z.object({
   email: emailSchema,
-  currentPassword: z.string().min(1).max(256),
+  currentPassword: z.string().min(1).max(256).optional(),
 }).strict();
 
 export const clothingItemSchema = z.object({
@@ -42,7 +43,7 @@ export const scheduleSchema = z.object({
 }).strict();
 
 export const passwordChangeSchema = z.object({
-  currentPassword: z.string().min(1).max(256),
+  currentPassword: z.string().min(1).max(256).optional(),
   newPassword: passwordSchema,
   confirmPassword: passwordSchema,
 }).strict().refine((data) => data.newPassword === data.confirmPassword, {
@@ -51,3 +52,4 @@ export const passwordChangeSchema = z.object({
 });
 
 export const currentPasswordSchema = z.object({ currentPassword: z.string().min(1).max(256) }).strict();
+export const accountDeletionSchema = z.object({ currentPassword: z.string().min(1).max(256).optional() }).strict();
