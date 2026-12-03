@@ -38,7 +38,7 @@ The detailed next-generation workflow is tracked in [PRODUCT_PLAN.md](PRODUCT_PL
 
 - Configure SMTP for email verification and password recovery; account export/deletion are implemented, with privacy/retention terms still to be written.
 - Configure private object storage in production and rehearse upload, read, archive, account deletion, and backup/restore behavior.
-- Add timezone-aware schedules and optional reminders.
+- Add staff accounts and admin tools for hostel laundry operations.
 - Use managed MongoDB with backups, TLS, least-privilege credentials, monitoring, structured logs, and an incident response contact.
 - Run security review and recovery drills before a wider launch.
 

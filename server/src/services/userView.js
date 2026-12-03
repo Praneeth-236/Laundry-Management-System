@@ -7,6 +7,8 @@ export function userView(user) {
     hasPassword: Boolean(user.passwordHash),
     googleConnected: Boolean(user.googleSubject),
     laundryDays: user.laundryDays,
+    timezone: user.timezone ?? null,
+    laundryRemindersEnabled: Boolean(user.laundryRemindersEnabled),
     categories: user.categories,
   };
 }

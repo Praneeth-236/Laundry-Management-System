@@ -8,6 +8,7 @@ import {
   passwordChangeSchema,
   passwordResetSchema,
   registrationSchema,
+  reminderPreferencesSchema,
   emailVerificationTokenSchema,
   scheduleSchema,
   sendLaundrySchema,
@@ -43,6 +44,12 @@ test("laundry batches are bounded and cannot contain duplicate items", () => {
 test("laundry schedule accepts valid weekdays and rejects unknown ones", () => {
   assert.equal(scheduleSchema.safeParse({ laundryDays: ["Monday", "Thursday"] }).success, true);
   assert.equal(scheduleSchema.safeParse({ laundryDays: ["Someday"] }).success, false);
+});
+
+test("reminder preferences require a real timezone and an explicit boolean opt-in", () => {
+  assert.equal(reminderPreferencesSchema.safeParse({ timezone: "Asia/Kolkata", laundryRemindersEnabled: true }).success, true);
+  assert.equal(reminderPreferencesSchema.safeParse({ timezone: "Mars/Colony", laundryRemindersEnabled: true }).success, false);
+  assert.equal(reminderPreferencesSchema.safeParse({ timezone: "UTC", laundryRemindersEnabled: "yes" }).success, false);
 });
 
 test("password changes require confirmation to match", () => {

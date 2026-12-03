@@ -15,6 +15,8 @@ const userSchema = new mongoose.Schema({
   passwordResetTokenHash: { type: String, select: false },
   passwordResetExpiresAt: { type: Date, select: false },
   laundryDays: { type: [String], enum: laundryDays, default: ["Monday", "Thursday"] },
+  timezone: { type: String, default: null },
+  laundryRemindersEnabled: { type: Boolean, default: false },
   categories: { type: [String], default: [] },
 }, { timestamps: true });
 
@@ -24,6 +26,7 @@ userSchema.index({ emailNormalized: 1 }, {
   partialFilterExpression: { emailNormalized: { $type: "string" } },
 });
 userSchema.index({ googleSubject: 1 }, { unique: true, sparse: true });
+userSchema.index({ laundryRemindersEnabled: 1, emailVerifiedAt: 1 }, { name: "reminder_eligible_users" });
 
 export const User = mongoose.model("User", userSchema);
 export { laundryDays };

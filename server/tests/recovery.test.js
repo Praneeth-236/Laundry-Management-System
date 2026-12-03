@@ -20,6 +20,20 @@ test("email delivery is disabled without a host and does not send", async () => 
   assert.equal(await service.sendVerification({ email: "resident@example.test", username: "resident", token: "token" }), false);
 });
 
+test("laundry reminder email includes the selected local date and preference controls", async () => {
+  const messages = [];
+  const service = createEmailService({
+    host: "smtp.example.test",
+    from: "washday@example.test",
+    appUrl: "https://washday.example",
+    transporter: { sendMail: async (message) => messages.push(message) },
+  });
+  await service.sendLaundryReminder({ email: "resident@example.test", username: "resident", localDate: "2026-12-01" });
+  assert.equal(messages[0].subject, "Laundry day is today");
+  assert.match(messages[0].text, /2026-12-01/);
+  assert.match(messages[0].text, /pause reminders/);
+});
+
 test("verification and reset emails use HTTPS links with tokens in fragments", async () => {
   const messages = [];
   const service = createEmailService({

@@ -116,12 +116,13 @@ The password limit is 72 UTF-8 bytes because bcrypt uses that input limit. The c
 
 ### 7. Understand the data model
 
-Read `server/src/models/User.js`, `ClothingItem.js`, `LaundryEvent.js`, and `LaundrySession.js`, then open [Database and data model](DATABASE.md).
+Read `server/src/models/User.js`, `ClothingItem.js`, `LaundryEvent.js`, `LaundrySession.js`, and `ReminderOutbox.js`, then open [Database and data model](DATABASE.md).
 
 - `User` owns a username, password hash, optional recovery email and verification state, chosen laundry days, and custom categories.
 - `ClothingItem` belongs to one owner and has a status: available, in laundry, or missing.
 - `LaundryEvent` belongs to an owner and clothing item and records sent, returned, or missing state.
 - `LaundrySession` groups the events from one handoff and supplies the expected count and completion timestamps.
+- `ReminderOutbox` records one opted-in laundry reminder per owner, local date, and reminder type; a unique index prevents two instances from creating the same job.
 
 MongoDB stores references as ObjectIds. Every user-owned query includes the current session's owner ID. That prevents a user from changing a URL ID to access someone else's record.
 
@@ -151,9 +152,13 @@ The closet form sends `multipart/form-data`. Multer keeps one image in memory an
 
 Photos are outside the public static directory. `GET /api/clothes/:itemId/photo` first checks ownership, then streams the private object with `Cache-Control: private, no-store`. A shared rate limit caps photo uploads at 30 per account per 24-hour window to control storage abuse. Local disk is simple for learning; a multi-instance or ephemeral production host should use a private bucket and a retention/deletion policy. The bucket must not allow public access, and the server uses only bucket-scoped credentials.
 
-### 10. Know what still needs work
+### 10. Trace a local-time reminder
 
-Before calling this production-ready, rehearse the migration runner and legacy-data import on staging, configure provider-managed backups and complete a restore drill, configure persistent photo storage and SMTP, and deploy to an appropriate host. Account verification and password recovery are implemented, but email delivery must be configured. Shared laundry-machine booking, time zones, reminders, and operational response are future work. See [Roadmap](ROADMAP.md), [Security](SECURITY.md), and the [deployment guide](DEPLOYMENT.md).
+Start with `ProfilePage.jsx` and `PATCH /api/profile/reminders`. The API validates the IANA timezone and requires a verified email plus SMTP before enabling reminders. `server/src/services/laundryReminders.js` formats the current instant in each resident's timezone, checks their selected weekday and the 17:30-18:00 catch-up window, and inserts a unique outbox row. The worker claims due rows with `findOneAndUpdate` and a short lease so multiple instances do not normally send the same row concurrently. A failed delivery retries with backoff up to five attempts; old rows expire after 90 days. This is at-least-once delivery because SMTP and MongoDB cannot commit atomically. Read `server/tests/laundry-reminders.test.js` for offset, DST, preference, and cancellation coverage.
+
+### 11. Know what still needs work
+
+Bulk photo suggestions are implemented as an optional Gemini adapter. `server/src/services/geminiVision.js` handles image normalization, request formatting, schema validation and closet ID mapping. `handoffController.js` enforces consent, file checks, quotas and an expiring owner-scoped review draft. The resident selects pieces before a transaction creates a cycle. Washday does not store uploaded handoff photos, though hashes and suggestion metadata are retained with the draft. Google's free API tier may use submitted content to improve products, so only synthetic data belongs on a free key. Before calling this production-ready, rehearse migrations and legacy-data import on staging, configure provider-managed backups and complete a restore drill, configure persistent photo storage and SMTP, and deploy to an appropriate host. Guided return camera scanning and operational response are future work. See [Roadmap](ROADMAP.md), [Security](SECURITY.md), and the [deployment guide](DEPLOYMENT.md).
 
 For a step-by-step operator recovery exercise, see [Backup and restore](BACKUP_RESTORE.md). The runbook describes the steps but has not been executed against the demo providers.
 

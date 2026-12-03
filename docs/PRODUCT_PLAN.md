@@ -41,13 +41,16 @@ AI suggestions are never accepted silently. Every uncertain match has a confirma
 
 ### Phase 2 — bulk photo intake
 
-- [ ] Add a private upload endpoint for a handoff photo set with size, type, and quota limits.
-- [ ] Send images to an image-capable classifier through a server-side adapter; never expose provider keys in React.
-- [ ] Match detections only against the signed-in resident's active closet.
-- [ ] Return structured candidates: item ID, label, confidence, bounding box when available, and review reason.
-- [ ] Build a confirmation UI where the resident accepts, rejects, or chooses another closet item.
-- [ ] Store the accepted selection and model metadata for auditability, with a retention policy for raw images.
+- [x] Add a private upload endpoint for a handoff photo set with size, type, and quota limits (1–5 files, 5 MB each, five requests per account per day).
+- [x] Send images to an image-capable classifier through a server-side Gemini adapter; never expose provider keys in React.
+- [x] Match detections only against the signed-in resident's active closet.
+- [x] Return structured candidates: item ID, visual label, uncalibrated confidence band, normalized bounding box, and review reason.
+- [x] Build a confirmation UI where the resident accepts, rejects, or selects another closet item; confirmation is still explicit.
+- [x] Store selected IDs, photo hashes, provider/model metadata and suggestions for auditability; raw intake photos are not retained by Washday.
 - [ ] Add a provider-free fake adapter for tests and local learning.
+- [ ] Pilot detection accuracy on a labeled set before treating suggestions as reliable.
+
+**Privacy and limits:** the Gemini API key is optional and stays server-side. Free-tier Gemini API content may be used to improve Google products, so use synthetic photos for free-tier development. Configure paid API access and review current provider terms before sending real residents' photos. Closet reference photos and garment metadata are also sent to the provider. The app stores only uploaded-photo hashes and suggestions, with review drafts expiring after 30 minutes unless confirmed (90 days).
 
 ### Phase 3 — guided return scanning
 
@@ -63,10 +66,10 @@ AI suggestions are never accepted silently. Every uncertain match has a confirma
 
 - [x] Add Google OAuth callback, state/nonce validation, verified email mapping, and account-linking rules.
 - [x] Keep password login and recovery available as an alternative; Google-only accounts can add a password after recent sign-in.
-- [ ] Add timezone and reminder time to profile preferences; default to `17:30` in the chosen timezone.
-- [ ] Add a durable reminder job/outbox with a unique key `(user, local_date, reminder_type)`.
-- [ ] Send through SMTP or a transactional provider and record delivery status without logging message contents.
-- [ ] Add unsubscribe/pause controls and tests around daylight-saving transitions.
+- [x] Add an IANA timezone and opt-in reminder setting to profile; send at `17:30` local time.
+- [x] Add a durable MongoDB outbox with a unique key `(user, local_date, reminder_type)`, an atomic worker lease, and bounded retries.
+- [x] Send through SMTP and record delivery status without logging message contents; users can pause reminders in Profile.
+- [x] Test local weekdays, different UTC offsets, DST transitions, cancellation, and email content. Delivery is at-least-once if SMTP accepts a message immediately before a process crash.
 
 ### Phase 5 — production release
 
@@ -81,20 +84,21 @@ AI suggestions are never accepted silently. Every uncertain match has a confirma
 
 ```text
 LaundrySession (implemented)
-  owner, eventIds[], expectedItemCount, status, startedAt, finishedAt
+  owner, events[], expectedItemCount, source, handoffReview, status, startedAt, finishedAt
 
-LaundryHandoff
-  owner, imageKeys[], selectedItemIds[], status, createdAt, confirmedAt
-  detections[{ imageKey, label, candidateItemIds[], selectedItemId, confidence, reviewState }]
+HandoffReview (implemented)
+  owner, provider, model, photoHashes[], consentedAt, suggestions[], status, selectedItemIds[]
+  laundrySession, expiresAt, confirmedAt
+  suggestions[{ description, category, box2d, candidateItemIds[], confidenceBand, reviewReason }]
 
 ReturnSession
   owner, handoffId, expectedItemIds[], returnedItemIds[], status
   scans[{ itemId, imageKey, confidence, method, scannedAt }]
   startedAt, finishedAt, notes
 
-ReminderJob
-  owner, localDate, timezone, type, scheduledFor, status, sentAt, attempts
-  unique(owner, localDate, type)
+ReminderOutbox (implemented)
+  owner, localDate, reminderType, dueAt, status, attempts, nextAttemptAt, leaseUntil, sentAt
+  unique(owner, localDate, reminderType); expire after 90 days
 ```
 
 `ReturnSession` is the planned computer-vision scanning model. The current `LaundrySession` groups manual item events and derives progress from those events; it does not store camera scans.

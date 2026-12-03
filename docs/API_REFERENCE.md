@@ -46,6 +46,8 @@ Example current-user response:
     "emailVerified": false,
     "hasPassword": true,
     "googleConnected": false,
+    "timezone": null,
+    "laundryRemindersEnabled": false,
     "laundryDays": ["Monday", "Thursday"],
     "categories": []
   }
@@ -85,6 +87,8 @@ All laundry routes require login.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/laundry` | Return schedule, current weekday, available items, and latest 100 events |
+| GET | `/api/laundry/vision` | Check whether optional photo suggestions are configured |
+| POST | `/api/laundry/handoff-preview` | Analyze 1–5 consented laundry photos (5 MB each; 5 requests per resident per 24 hours) |
 | POST | `/api/laundry` | Create a cycle for 1-100 selected item IDs |
 | POST | `/api/laundry/:eventId/return` | Mark a pending item returned |
 | POST | `/api/laundry/:eventId/missing` | Mark a pending item missing from laundry |
@@ -94,6 +98,10 @@ Start a cycle with `{ "itemIds": ["6655ab...", "6655cd..."] }`. The API rejects 
 
 `GET /api/laundry` returns `{ laundryDays, currentDay, canSubmit, availableItems, history, sessions }`. Each history event includes its item name/category when that item still exists. Each recent session includes `expectedItemCount`, derived `returnedCount`, `missingCount`, `unresolvedCount`, and its item events. `pending` and `needs_review` events count as unresolved. Legacy events from before session tracking remain in `history` without a session.
 
+`POST /api/laundry/handoff-preview` is optional and disabled unless `GEMINI_API_KEY` is configured on the server. Send `multipart/form-data` with one to five `photos` fields and `photoConsent=true`. The endpoint validates image signatures, limits each image to 5 MB, resizes photos in memory, and sends input photos plus at most 20 private closet references to Gemini. It stores hashes and suggestion metadata, never newly uploaded files, in a 30-minute review draft. The response includes `handoffReviewId`, candidate closet item IDs, normalized image boxes, and an uncalibrated confidence hint. Suggestions are never proof; the resident must review and choose items before creating a session. Pass the draft ID as `handoffReviewId` with the normal cycle request. Drafts are owner-scoped, expire, and can be confirmed once. Manual selection remains available.
+
+The provider receives submitted photos, closet reference photos, and item names/categories. Google documents that the Gemini API free tier can use submitted content to improve products, while its paid tier states content is not used for that purpose. Use synthetic data with free-tier keys; configure paid access before processing real residents' photos. See [current Gemini API pricing and data terms](https://ai.google.dev/gemini-api/docs/pricing).
+
 ## Profile
 
 All profile routes require login.
@@ -101,13 +109,16 @@ All profile routes require login.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | PATCH | `/api/profile/schedule` | Replace allowed days with `{ "laundryDays": ["Monday", "Thursday"] }` |
+| PATCH | `/api/profile/reminders` | Save `{ "timezone": "Asia/Kolkata", "laundryRemindersEnabled": true }`; enabling requires a verified email and configured SMTP |
 | PATCH | `/api/profile/password` | Change password with `currentPassword`, `newPassword`, `confirmPassword` |
 | PATCH | `/api/profile/email` | Set a recovery email with `email` and `currentPassword`; verification is separate |
-| GET | `/api/profile/export` | Download account, clothing, and laundry history as private JSON |
+| GET | `/api/profile/export` | Download account, clothing, laundry history, and reminder history as private JSON |
 | DELETE | `/api/profile/account` | Permanently delete account data and photos after confirming `currentPassword` |
 
 An empty `laundryDays` array means laundry cannot be sent on any weekday until the schedule is changed.
-The export is a point-in-time copy and excludes photo contents. Account deletion is irreversible; the server verifies the current password, deletes owned records and all account sessions in a MongoDB transaction, then removes photo files.
+The export is a point-in-time copy and excludes photo contents. Account deletion is irreversible; the server verifies the current password or recent Google sign-in, deletes owned records, reminder jobs, and all account sessions in a MongoDB transaction, then removes photo files.
+
+Laundry reminders are opt-in. The worker evaluates the selected weekdays in the saved IANA timezone and queues one message at 17:30 local time. `ReminderOutbox` has a unique `(owner, localDate, reminderType)` index, a delivery lease for multiple app instances, bounded retries, and a 90-day TTL. Email delivery is at-least-once: a process crash after SMTP accepts a message but before MongoDB records `sent` can cause a retry. Pause reminders in Profile; unverified emails cannot enable them.
 
 ## Health and errors
 
