@@ -81,6 +81,7 @@ All laundry routes require login.
 | POST | `/api/laundry` | Create a cycle for 1-100 selected item IDs |
 | POST | `/api/laundry/:eventId/return` | Mark a pending item returned |
 | POST | `/api/laundry/:eventId/missing` | Mark a pending item missing from laundry |
+| POST | `/api/laundry/:eventId/review` | Defer an uncertain return; item remains in laundry until resolved |
 
 Start a cycle with `{ "itemIds": ["6655ab...", "6655cd..."] }`. The API rejects duplicates, stale IDs, items belonging to another account, items already missing/in laundry, and attempts outside that account's allowed weekday. Each selected item receives one laundry-event record and changes to `in_laundry` in a MongoDB transaction.
 

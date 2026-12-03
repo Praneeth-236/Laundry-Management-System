@@ -59,6 +59,19 @@ describe("laundry workflow", () => {
     expect(screen.queryByRole("button", { name: "Mark returned" })).toBeNull();
   });
 
+  it("flags an uncertain item for review and leaves it resolvable", async () => {
+    const user = userEvent.setup();
+    api.get.mockResolvedValue(overview({ history: [{ _id: "event-review", item: available[0], status: "pending", sentAt: "2026-11-15T10:00:00Z" }] }));
+    api.post.mockResolvedValue({});
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Needs review" }));
+
+    expect(api.post).toHaveBeenCalledWith("/laundry/event-review/review", {});
+    expect(await screen.findByText("Needs review")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Mark returned" })).not.toBeNull();
+  });
+
   it("prevents starting a cycle outside the resident's schedule", async () => {
     api.get.mockResolvedValue(overview({ canSubmit: false, currentDay: "Tuesday" }));
     renderPage();

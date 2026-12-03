@@ -73,7 +73,7 @@ async function finishEvent(req, res, resultStatus) {
 
   await withTransaction(async (session) => {
     const event = await LaundryEvent.findOne({
-      _id: eventId.data, owner: req.session.userId, status: "pending",
+      _id: eventId.data, owner: req.session.userId, status: { $in: ["pending", "needs_review"] },
     }).session(session);
     if (!event) throw new HttpError(404, "That laundry record is not pending.", "EVENT_NOT_FOUND");
 
@@ -103,4 +103,16 @@ export async function markReturned(req, res) {
 
 export async function markMissingFromLaundry(req, res) {
   await finishEvent(req, res, "missing");
+}
+
+export async function markNeedsReview(req, res) {
+  const eventId = objectIdSchema.safeParse(req.params.eventId);
+  if (!eventId.success) throw new HttpError(400, "Invalid laundry record.", "INVALID_ID");
+  const event = await LaundryEvent.findOneAndUpdate(
+    { _id: eventId.data, owner: req.session.userId, status: "pending" },
+    { $set: { status: "needs_review" } },
+    { new: true },
+  );
+  if (!event) throw new HttpError(404, "That laundry record is not pending.", "EVENT_NOT_FOUND");
+  res.json({ message: "This item is flagged for review and remains in your laundry count." });
 }
