@@ -7,6 +7,7 @@ import { hashRecoveryToken, issueRecoveryToken } from "../services/recoveryToken
 import { User } from "../models/User.js";
 import { ClothingItem } from "../models/ClothingItem.js";
 import { LaundryEvent } from "../models/LaundryEvent.js";
+import { LaundrySession } from "../models/LaundrySession.js";
 import { HttpError } from "../utils/httpError.js";
 import { userView } from "../services/userView.js";
 import { currentPasswordSchema, passwordChangeSchema, recoveryEmailUpdateSchema, scheduleSchema } from "../validation/schemas.js";
@@ -86,13 +87,14 @@ export async function updateRecoveryEmail(req, res) {
 export async function exportAccount(req, res) {
   const user = await User.findById(req.session.userId).select("username email emailVerifiedAt laundryDays categories createdAt").lean();
   if (!user) throw new HttpError(404, "Account not found.", "USER_NOT_FOUND");
-  const [items, events] = await Promise.all([
+  const [items, events, sessions] = await Promise.all([
     ClothingItem.find({ owner: user._id }).select("name category status lostAt lastWashedAt archivedAt createdAt updatedAt").lean(),
-    LaundryEvent.find({ owner: user._id }).select("item sentAt returnedAt status createdAt updatedAt").lean(),
+    LaundryEvent.find({ owner: user._id }).select("item session sentAt returnedAt status createdAt updatedAt").lean(),
+    LaundrySession.find({ owner: user._id }).select("events expectedItemCount status startedAt finishedAt createdAt updatedAt").lean(),
   ]);
   res.setHeader("Content-Disposition", "attachment; filename=washday-account-export.json");
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ exportedAt: new Date().toISOString(), account: user, items, laundryEvents: events });
+  res.json({ exportedAt: new Date().toISOString(), account: user, items, laundryEvents: events, laundrySessions: sessions });
 }
 
 export async function deleteAccount(req, res) {
@@ -110,6 +112,7 @@ export async function deleteAccount(req, res) {
   try {
     await mongoSession.withTransaction(async () => {
       await LaundryEvent.deleteMany({ owner: user._id }, { session: mongoSession });
+      await LaundrySession.deleteMany({ owner: user._id }, { session: mongoSession });
       await ClothingItem.deleteMany({ owner: user._id }, { session: mongoSession });
       await User.db.collection("sessions").deleteMany({
         session: { $regex: `\"userId\":\"${user._id.toString()}\"` },

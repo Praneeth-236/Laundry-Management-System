@@ -8,7 +8,9 @@ Washday uses MongoDB through Mongoose. A document is a JSON-like record stored i
 erDiagram
     USER ||--o{ CLOTHING_ITEM : owns
     USER ||--o{ LAUNDRY_EVENT : records
+    USER ||--o{ LAUNDRY_SESSION : starts
     CLOTHING_ITEM ||--o{ LAUNDRY_EVENT : appears_in
+    LAUNDRY_SESSION ||--o{ LAUNDRY_EVENT : groups
     USER {
         ObjectId _id
         string username
@@ -32,9 +34,19 @@ erDiagram
         ObjectId _id
         ObjectId owner
         ObjectId item
+        ObjectId session
         date sentAt
         date returnedAt
         string status
+    }
+    LAUNDRY_SESSION {
+        ObjectId _id
+        ObjectId owner
+        ObjectId[] events
+        number expectedItemCount
+        string status
+        date startedAt
+        date finishedAt
     }
 ```
 
@@ -64,11 +76,19 @@ The compound owner/name/category index uses a case-insensitive collation. A user
 
 An event belongs to one owner and one item. Its state changes from `pending` to `returned` or `missing`. `sentAt` and `returnedAt` provide an audit trail that does not depend on the current item status.
 
+New events also reference a `LaundrySession`. Older event documents may not have that reference; they remain in history and are not retroactively grouped into a session.
+
 The partial unique index on `item` applies only while `status` is `pending`. Completed history rows may repeat an item; only one active laundry event is allowed for it. This protects the invariant even if two web requests race.
+
+## Laundry session document
+
+One session groups the item events created by a single handoff. `expectedItemCount` records how many pieces were handed in, `events` stores event IDs for that cycle, and `startedAt` / `finishedAt` delimit the return process. The API derives returned, missing, and unresolved counts from event statuses instead of maintaining a second counter that could drift.
+
+`pending` and `needs_review` events remain unresolved. Returning an item or marking it missing resolves that event. When the last unresolved event is resolved, the controller marks the session `completed` in the same transaction as the item and event update. Repeat returns are rejected because the event is no longer in a resolvable state.
 
 ## Why updates use transactions
 
-Sending an item writes two collections: create a pending event and change the item's status. Returning it also changes both. Without a transaction, a process crash between writes could leave the event and item disagreeing.
+Sending a group writes the session, its item events, and each item's status. Returning a piece changes the item, event, and (when it is the final unresolved piece) its session status. Without a transaction, a process crash between writes could leave progress disagreeing with the closet or history.
 
 `server/src/utils/transactions.js` wraps both writes in a MongoDB transaction. The same session object is passed to every Mongoose query in the transaction. If a validation, unique-index, or state check fails, MongoDB aborts all writes. A replica set is needed even for a one-node local database; the setup is in `docker-compose.yml` and `scripts/init-mongo-replica.js`.
 
@@ -83,6 +103,7 @@ Sending an item writes two collections: create a pending event and change the it
 - `ClothingItem(owner, name, category)` with case-insensitive collation: duplicate prevention.
 - `LaundryEvent(item)` partial unique for pending events: one active cycle per item.
 - `LaundryEvent(owner, sentAt desc)`: owner history in newest-first order.
+- `LaundrySession(owner, startedAt desc)`: recent return sessions for the signed-in resident.
 
 MongoDB aggregation groups clothing counts for the dashboard. Laundry history uses `populate` to read item name/category for display.
 

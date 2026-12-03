@@ -6,6 +6,7 @@ import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import mongoose from "mongoose";
+import { LaundrySession } from "../../src/models/LaundrySession.js";
 
 process.env.NODE_ENV = "test";
 process.env.MONGODB_URI = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/laundry_test?replicaSet=rs0";
@@ -325,6 +326,42 @@ test("laundry cycles update item status and history as one workflow", async () =
   assert.ok(closet.data.items.find((item) => item._id === itemId).lastWashedAt);
 });
 
+test("return sessions track partial returns and complete once every item is resolved", async () => {
+  const currentDay = new Intl.DateTimeFormat("en", { weekday: "long" }).format(new Date());
+  await call(resident, "PATCH", "/profile/schedule", { laundryDays: [currentDay] });
+  const added = await call(resident, "POST", "/clothes", { name: `Session shirt ${randomUUID().slice(0, 8)}`, category: "Shirt" });
+  assert.equal(added.response.status, 201);
+
+  const sent = await call(resident, "POST", "/laundry", { itemIds: [itemId, added.data.item._id] });
+  assert.equal(sent.response.status, 201);
+  const initial = await call(resident, "GET", "/laundry");
+  const session = initial.data.sessions.find((record) => record.expectedItemCount === 2 && record.status === "in_progress");
+  assert.ok(session);
+  assert.equal(session.returnedCount, 0);
+  assert.equal(session.unresolvedCount, 2);
+
+  const firstEvent = session.events[0];
+  const firstReturn = await call(resident, "POST", `/laundry/${firstEvent._id}/return`, {});
+  assert.equal(firstReturn.response.status, 200);
+  const partial = await call(resident, "GET", "/laundry");
+  const partialSession = partial.data.sessions.find((record) => record._id === session._id);
+  assert.equal(partialSession.returnedCount, 1);
+  assert.equal(partialSession.unresolvedCount, 1);
+  assert.equal(partialSession.status, "in_progress");
+
+  const duplicateReturn = await call(resident, "POST", `/laundry/${firstEvent._id}/return`, {});
+  assert.equal(duplicateReturn.response.status, 404);
+  const lastEvent = session.events.find((event) => event._id !== firstEvent._id);
+  const lastReturn = await call(resident, "POST", `/laundry/${lastEvent._id}/return`, {});
+  assert.equal(lastReturn.response.status, 200);
+  const complete = await call(resident, "GET", "/laundry");
+  const completedSession = complete.data.sessions.find((record) => record._id === session._id);
+  assert.equal(completedSession.returnedCount, 2);
+  assert.equal(completedSession.unresolvedCount, 0);
+  assert.equal(completedSession.status, "completed");
+  assert.ok(completedSession.finishedAt);
+});
+
 test("concurrent laundry requests cannot create two active cycles for one item", async () => {
   const created = await call(resident, "POST", "/clothes", { name: "Concurrent request shirt", category: "Shirt" });
   assert.equal(created.response.status, 201);
@@ -388,6 +425,7 @@ test("account data can be exported and account deletion removes owned records", 
   assert.equal(exportResult.data.account.username.startsWith("resident_"), true);
   assert.ok(exportResult.data.items.some((item) => item.name === "Blue shirt"));
   assert.ok(exportResult.data.laundryEvents.some((event) => event.item === itemId));
+  assert.ok(exportResult.data.laundrySessions.some((session) => session.expectedItemCount === 2));
 
   await csrf(residentSecondSession);
   const secondLogin = await call(residentSecondSession, "POST", "/auth/login", {
@@ -403,6 +441,7 @@ test("account data can be exported and account deletion removes owned records", 
 
   const deleted = await call(resident, "DELETE", "/profile/account", { currentPassword: "washday-updated-passphrase-2026" });
   assert.equal(deleted.response.status, 204);
+  assert.equal(await LaundrySession.countDocuments({ owner: exportResult.data.account.id }), 0);
   await assert.rejects(readFile(join(process.env.UPLOAD_DIR, accountPhotoKey)), { code: "ENOENT" });
   const signedOut = await call(resident, "GET", "/auth/me");
   assert.equal(signedOut.data.user, null);

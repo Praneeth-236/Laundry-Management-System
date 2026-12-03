@@ -35,9 +35,9 @@ AI suggestions are never accepted silently. Every uncertain match has a confirma
 
 - [x] Replace the current checkbox-heavy laundry page with a two-step Handoff flow.
 - [x] Add a review step showing selected pieces and a clear confirmation action before creating a cycle.
-- [ ] Add a Return session document with expected items, returned items, started/finished times, and operator notes.
+- [x] Add a ReturnSession document with expected event IDs, counts, and started/finished times. Free-form operator notes remain for a later staff workflow.
 - [x] Add an explicit `needs_review` outcome instead of forcing a false returned/missing decision.
-- [ ] Add tests for partial return, duplicate scans, retry after network loss, and session completion.
+- [x] Add tests for partial return, duplicate return attempts, and session completion. Network retry behavior for camera scans remains for the scanning phase.
 
 ### Phase 2 — bulk photo intake
 

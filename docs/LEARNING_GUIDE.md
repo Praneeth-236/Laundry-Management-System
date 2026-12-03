@@ -114,11 +114,12 @@ The password limit is 72 UTF-8 bytes because bcrypt uses that input limit. The c
 
 ### 7. Understand the data model
 
-Read `server/src/models/User.js`, `ClothingItem.js`, and `LaundryEvent.js`, then open [Database and data model](DATABASE.md).
+Read `server/src/models/User.js`, `ClothingItem.js`, `LaundryEvent.js`, and `LaundrySession.js`, then open [Database and data model](DATABASE.md).
 
 - `User` owns a username, password hash, optional recovery email and verification state, chosen laundry days, and custom categories.
 - `ClothingItem` belongs to one owner and has a status: available, in laundry, or missing.
 - `LaundryEvent` belongs to an owner and clothing item and records sent, returned, or missing state.
+- `LaundrySession` groups the events from one handoff and supplies the expected count and completion timestamps.
 
 MongoDB stores references as ObjectIds. Every user-owned query includes the current session's owner ID. That prevents a user from changing a URL ID to access someone else's record.
 
@@ -134,11 +135,11 @@ The most important interview walk-through is the `POST /api/laundry` request:
 4. `sendToLaundry` validates every ID and checks the account's laundry day.
 5. `withTransaction` starts a MongoDB transaction.
 6. The controller confirms every selected item still belongs to the user and is available.
-7. It inserts pending `LaundryEvent` records and changes each item to `in_laundry` in the same transaction.
+7. It creates one `LaundrySession`, inserts pending `LaundryEvent` records linked to it, and changes each item to `in_laundry` in the same transaction.
 8. If any record is stale or any write fails, the transaction aborts. Otherwise MongoDB commits both changes together.
 9. React reloads the cycle overview and updates the page.
 
-The matching return route changes the item status and its event status in another transaction. This prevents a history event from saying “returned” while the item still says “in laundry.”
+The matching return route changes the item status and its event status in another transaction. It counts unresolved events for that session and closes the session when the final piece is returned or marked missing. The UI derives its progress count from event statuses (for example, “6 of 10 returned”) rather than storing a counter that could drift. A duplicate return cannot resolve the same event twice.
 
 Transactions require a MongoDB replica set. Docker Compose starts a local single-node replica set; MongoDB Atlas clusters also support transactions. A plain standalone MongoDB server is not enough.
 

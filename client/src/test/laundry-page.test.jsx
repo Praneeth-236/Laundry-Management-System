@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -19,6 +19,7 @@ function overview(overrides = {}) {
     laundryDays: ["Monday"],
     availableItems: available,
     history: [],
+    sessions: [],
     ...overrides,
   };
 }
@@ -60,6 +61,28 @@ describe("laundry workflow", () => {
     expect(api.post).toHaveBeenCalledWith("/laundry/event-1/return", {});
     expect(await screen.findByText("returned")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Mark returned" })).toBeNull();
+  });
+
+  it("shows return progress for a partially received laundry session", async () => {
+    const activeSession = {
+      _id: "cycle-1",
+      status: "in_progress",
+      expectedItemCount: 2,
+      returnedCount: 1,
+      missingCount: 0,
+      unresolvedCount: 1,
+      events: [
+        { _id: "event-1", item: available[0], status: "returned" },
+        { _id: "event-2", item: available[1], status: "pending" },
+      ],
+    };
+    api.get.mockResolvedValue(overview({ sessions: [activeSession] }));
+    renderPage();
+
+    expect(await screen.findByText("1 of 2 returned")).not.toBeNull();
+    expect(screen.getByText("1 still expected")).not.toBeNull();
+    expect(within(screen.getByRole("region", { name: "Return progress" })).getByText("Blue shirt")).not.toBeNull();
+    expect(screen.getByLabelText("1 of 2 pieces returned").value).toBe(1);
   });
 
   it("flags an uncertain item for review and leaves it resolvable", async () => {
