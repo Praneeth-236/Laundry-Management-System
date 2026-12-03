@@ -38,6 +38,13 @@ The free instance's file system is temporary. With the default `PHOTO_STORAGE_DR
 
 The demo does not currently have SMTP configured. Until you configure it, email verification and password reset are unavailable, and test accounts cannot recover a forgotten password. Keep SMTP credentials only in Render's secret environment settings.
 
+### Configure Google sign-in (optional)
+
+1. In Google Cloud Console, configure an OAuth client for a web application and register the exact callback URI `https://<your-washday-host>/api/auth/google/callback` (for local Vite development, `http://localhost:5173/api/auth/google/callback`).
+2. In Render, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as environment variables; keep the secret private. Set `PUBLIC_APP_URL` to the same HTTPS origin used by the callback URI.
+3. Save and deploy. The login and signup pages show Google only when both credentials are configured. The app requests OpenID Connect identity scopes only; it does not request Gmail mailbox access.
+4. Test a new Google account, a repeat sign-in, and a verified email that already belongs to a password account. The callback verifies the OAuth state, nonce, signed ID token, audience, expiry, issuer, and verified email before creating or linking an account.
+
 ### Configure private Cloudflare R2 photo storage
 
 1. Create an R2 bucket. Keep public access disabled; Washday streams photos through its authenticated API after checking item ownership.

@@ -91,7 +91,7 @@ Open `server/src/app.js`. Middleware runs in registration order:
 
 ### 6. Follow sign-in and account security
 
-Read `AuthPages.jsx`, `AuthContext.jsx`, `api.js`, `csrf.js`, `authRoutes.js`, and `authController.js` in that order.
+Read `AuthPages.jsx`, `AuthContext.jsx`, `api.js`, `csrf.js`, `authRoutes.js`, `authController.js`, and `googleAuthController.js` / `googleIdentity.js` in that order.
 
 - `GET /api/auth/csrf` creates a random synchronizer token in the server-side session.
 - React sends that token in a custom header on every POST, PATCH, and DELETE request.
@@ -99,6 +99,8 @@ Read `AuthPages.jsx`, `AuthContext.jsx`, `api.js`, `csrf.js`, `authRoutes.js`, a
 - Register and login schemas reject malformed input before it reaches MongoDB.
 - `bcryptjs` hashes passwords with a work factor. The original password is not stored.
 - On a successful login, `req.session.regenerate` rotates the session ID, which reduces session-fixation risk.
+- Google sign-in is a server-side authorization-code flow. The app stores random OAuth state, an OIDC nonce, and a PKCE verifier in the session, asks only for `openid email profile`, verifies the returned ID token with Google's maintained client library, checks the verified email and nonce, then rotates the session ID. It never requests Gmail mailbox access.
+- Google-only accounts have no password hash until they choose a password after a recent Google sign-in. Account linking happens only when the Google email is verified and matches an already verified Washday email.
 - Sessions are stored in MongoDB through `connect-mongo`, not Express's in-memory development store.
 - Login and registration share an IP-based limit backed by `MongoRateLimitStore`, not a per-process memory counter.
 

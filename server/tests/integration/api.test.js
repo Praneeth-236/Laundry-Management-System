@@ -97,6 +97,12 @@ test("liveness succeeds independently from database readiness", async () => {
   assert.deepEqual(await response.json(), { status: "ok" });
 });
 
+test("Google sign-in provider reports disabled until OAuth credentials are configured", async () => {
+  const { response, data } = await call(resident, "GET", "/auth/providers");
+  assert.equal(response.status, 200);
+  assert.deepEqual(data, { google: false });
+});
+
 test("readiness reports the database connection", async () => {
   const response = await fetch(`${baseUrl}/api/health`);
   assert.equal(response.status, 200);

@@ -369,6 +369,10 @@ body { background: var(--canvas); }
 .return-session ul { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
 .return-session li { display: flex; justify-content: space-between; gap: 12px; color: var(--ink); font-size: 10px; }
 .return-session li small { color: var(--muted); }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--muted); font-size: 10px; text-transform: uppercase; }
+.auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: var(--line); content: ""; }
+.google-sign-in { justify-content: center; text-decoration: none; }
+.google-sign-in span { display: grid; width: 21px; height: 21px; place-items: center; border: 1px solid #dadce0; border-radius: 50%; color: #4285f4; font-size: 12px; font-weight: 800; }
 
 @media (max-width: 760px) {
   .app-topbar { display: flex; min-height: 62px; justify-content: space-between; padding: 0 18px; }

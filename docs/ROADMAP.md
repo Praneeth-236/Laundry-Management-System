@@ -12,6 +12,8 @@ The detailed next-generation workflow is tracked in [PRODUCT_PLAN.md](PRODUCT_PL
 - Clothing inventory, search, custom categories, and private photos.
 - Configurable weekday schedule.
 - Laundry status and per-item event history.
+- Persisted return sessions with per-cycle received/expected progress.
+- Optional Google OpenID Connect sign-in, gated on server credentials, with password login kept available.
 - Transactional status changes and a responsive React experience.
 - Learning documentation mapped to the source code.
 

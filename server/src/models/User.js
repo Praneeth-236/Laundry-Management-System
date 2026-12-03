@@ -5,7 +5,8 @@ const laundryDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Sa
 const userSchema = new mongoose.Schema({
   username: { type: String, required: true, trim: true, minlength: 3, maxlength: 20 },
   usernameNormalized: { type: String, required: true, select: false },
-  passwordHash: { type: String, required: true, select: false },
+  passwordHash: { type: String, select: false },
+  googleSubject: { type: String, select: false },
   email: { type: String, trim: true, lowercase: true },
   emailNormalized: { type: String, select: false },
   emailVerifiedAt: { type: Date, default: null },
@@ -22,6 +23,7 @@ userSchema.index({ emailNormalized: 1 }, {
   unique: true,
   partialFilterExpression: { emailNormalized: { $type: "string" } },
 });
+userSchema.index({ googleSubject: 1 }, { unique: true, sparse: true });
 
 export const User = mongoose.model("User", userSchema);
 export { laundryDays };

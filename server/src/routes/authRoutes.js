@@ -6,6 +6,7 @@ import { currentUser, login, logout, register } from "../controllers/authControl
 import { MongoRateLimitStore } from "../middleware/mongoRateLimitStore.js";
 import { requireAuthentication } from "../middleware/authentication.js";
 import { requestEmailVerification, requestPasswordReset, resetPassword, verifyEmail } from "../controllers/recoveryController.js";
+import { beginGoogleSignIn, completeGoogleSignIn, googleProviderConfig } from "../controllers/googleAuthController.js";
 
 export const authRoutes = Router();
 
@@ -27,7 +28,10 @@ const recoveryLimiter = rateLimit({
 });
 
 authRoutes.get("/csrf", issueCsrfToken);
+authRoutes.get("/providers", googleProviderConfig);
 authRoutes.get("/me", asyncRoute(currentUser));
+authRoutes.get("/google/start", signInLimiter, asyncRoute(beginGoogleSignIn));
+authRoutes.get("/google/callback", signInLimiter, asyncRoute(completeGoogleSignIn));
 authRoutes.post("/register", signInLimiter, asyncRoute(register));
 authRoutes.post("/login", signInLimiter, asyncRoute(login));
 authRoutes.post("/logout", asyncRoute(logout));

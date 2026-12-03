@@ -4,6 +4,8 @@ export function userView(user) {
     username: user.username,
     email: user.email ?? null,
     emailVerified: Boolean(user.emailVerifiedAt),
+    hasPassword: Boolean(user.passwordHash),
+    googleConnected: Boolean(user.googleSubject),
     laundryDays: user.laundryDays,
     categories: user.categories,
   };
