@@ -347,6 +347,12 @@ body { background: var(--canvas); }
 .status-dot { background: #7d80c1; }
 .cycle-panel .button-wide { margin-top: 22px; min-height: 53px; font-size: 13px; }
 .history-count { background: #ececf8; color: var(--green); }
+.handoff-review { display: grid; gap: 6px; margin-top: 17px; padding: 15px 16px; border-left: 3px solid var(--orange); border-radius: 0 11px 11px 0; background: #fbf4e9; color: var(--ink); }
+.handoff-review strong { font-family: Georgia, "Times New Roman", serif; font-size: 17px; }
+.handoff-review span { font-size: 12px; font-weight: 700; }
+.handoff-review small { color: var(--muted); font-size: 10px; }
+.handoff-actions { display: flex; gap: 10px; margin-top: 16px; }
+.handoff-actions > * { flex: 1; }
 .history-list { margin-top: 20px; }
 .history-row { padding: 17px 0; border-color: #eee9e1; }
 .history-row-top strong { font-size: 12px; }

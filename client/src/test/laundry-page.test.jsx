@@ -37,7 +37,10 @@ describe("laundry workflow", () => {
     renderPage();
 
     await user.click(await screen.findByRole("checkbox", { name: /Blue shirt/ }));
-    await user.click(screen.getByRole("button", { name: /Send 1 piece to laundry/ }));
+    await user.click(screen.getByRole("button", { name: /Review 1 piece/ }));
+    expect(screen.getByText("Blue shirt", { selector: ".handoff-review span" })).not.toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirm handoff" }));
 
     expect(api.post).toHaveBeenCalledWith("/laundry", { itemIds: ["shirt-1"] });
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
