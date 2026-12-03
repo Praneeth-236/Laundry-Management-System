@@ -1,19 +1,31 @@
 import { Types } from "mongoose";
 import { ClothingItem } from "../models/ClothingItem.js";
 import { LaundryEvent } from "../models/LaundryEvent.js";
+import { LaundrySession } from "../models/LaundrySession.js";
 import { User } from "../models/User.js";
 import { HttpError } from "../utils/httpError.js";
 import { withTransaction } from "../utils/transactions.js";
 import { objectIdSchema, sendLaundrySchema } from "../validation/schemas.js";
 
 export async function getLaundryOverview(req, res) {
-  const [user, availableItems, history] = await Promise.all([
+  const [user, availableItems, history, sessions] = await Promise.all([
     User.findById(req.session.userId).select("laundryDays").lean(),
     ClothingItem.find({ owner: req.session.userId, status: "available", archivedAt: null })
       .sort({ category: 1, name: 1 }).lean(),
     LaundryEvent.find({ owner: req.session.userId })
       .sort({ sentAt: -1 }).limit(100).populate("item", "name category").lean(),
+    LaundrySession.find({ owner: req.session.userId })
+      .sort({ startedAt: -1 }).limit(20).lean(),
   ]);
+  const sessionEvents = sessions.length ? await LaundryEvent.find({
+    owner: req.session.userId,
+    session: { $in: sessions.map((session) => session._id) },
+  }).populate("item", "name category").lean() : [];
+  const eventsBySession = new Map();
+  for (const event of sessionEvents) {
+    const key = event.session.toString();
+    eventsBySession.set(key, [...(eventsBySession.get(key) ?? []), event]);
+  }
   const currentDay = new Intl.DateTimeFormat("en", { weekday: "long" }).format(new Date());
   res.json({
     laundryDays: user?.laundryDays ?? [],
@@ -21,6 +33,20 @@ export async function getLaundryOverview(req, res) {
     canSubmit: Boolean(user?.laundryDays.includes(currentDay)),
     availableItems,
     history: history.filter((event) => event.item),
+    sessions: sessions.map((session) => {
+      const events = (eventsBySession.get(session._id.toString()) ?? []).filter((event) => event.item);
+      return {
+        _id: session._id,
+        status: session.status,
+        startedAt: session.startedAt,
+        finishedAt: session.finishedAt,
+        expectedItemCount: session.expectedItemCount,
+        returnedCount: events.filter((event) => event.status === "returned").length,
+        missingCount: events.filter((event) => event.status === "missing").length,
+        unresolvedCount: events.filter((event) => ["pending", "needs_review"].includes(event.status)).length,
+        events,
+      };
+    }),
   });
 }
 
@@ -45,12 +71,20 @@ export async function sendToLaundry(req, res) {
       throw new HttpError(409, "One or more selected items are no longer available.", "ITEMS_CHANGED");
     }
 
-    await LaundryEvent.insertMany(itemIds.map((itemId) => ({
+    const returnSession = await LaundrySession.create([{
+      owner: req.session.userId,
+      expectedItemCount: itemIds.length,
+      startedAt: sentAt,
+    }], { session });
+    const events = await LaundryEvent.insertMany(itemIds.map((itemId) => ({
       owner: req.session.userId,
       item: itemId,
+      session: returnSession[0]._id,
       sentAt,
       status: "pending",
     })), { session, ordered: true });
+    returnSession[0].events = events.map((event) => event._id);
+    await returnSession[0].save({ session });
 
     const updated = await ClothingItem.updateMany(
       { _id: { $in: itemIds }, owner: req.session.userId, status: "available", archivedAt: null },
@@ -92,6 +126,20 @@ async function finishEvent(req, res, resultStatus) {
     event.status = resultStatus;
     event.returnedAt = returnedAt;
     await event.save({ session });
+    if (event.session) {
+      const unresolvedCount = await LaundryEvent.countDocuments({
+        owner: req.session.userId,
+        session: event.session,
+        status: { $in: ["pending", "needs_review"] },
+      }).session(session);
+      if (unresolvedCount === 0) {
+        await LaundrySession.updateOne(
+          { _id: event.session, owner: req.session.userId, status: "in_progress" },
+          { $set: { status: "completed", finishedAt: new Date() } },
+          { session },
+        );
+      }
+    }
   });
 
   res.json({ message: resultStatus === "returned" ? "Item marked as returned." : "Item marked missing." });

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const laundryEventSchema = new mongoose.Schema({
   owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   item: { type: mongoose.Schema.Types.ObjectId, ref: "ClothingItem", required: true },
+  session: { type: mongoose.Schema.Types.ObjectId, ref: "LaundrySession", default: null },
   sentAt: { type: Date, required: true, default: Date.now },
   returnedAt: { type: Date, default: null },
   status: { type: String, enum: ["pending", "returned", "missing", "needs_review"], required: true, default: "pending" },

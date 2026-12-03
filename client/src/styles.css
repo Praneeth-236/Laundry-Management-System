@@ -359,6 +359,16 @@ body { background: var(--canvas); }
 .status-pill { background: #eeedf9; color: var(--green); }
 .status-in_laundry, .status-pending { background: #fff0dc; color: #aa671f; }
 .status-missing { background: #fbe9e6; color: #a74e46; }
+.return-sessions { display: grid; gap: 12px; margin-top: 24px; }
+.return-sessions h3 { margin: 0; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; }
+.return-session { padding: 15px; border: 1px solid #e8e3da; border-radius: 13px; background: #fbf9f5; }
+.return-session-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--ink); font-size: 11px; }
+.return-session-heading span { color: var(--green); font-weight: 800; }
+.return-session progress { display: block; width: 100%; height: 7px; margin-top: 12px; accent-color: var(--orange); }
+.return-session > p { margin: 8px 0 0; color: var(--muted); font-size: 10px; }
+.return-session ul { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
+.return-session li { display: flex; justify-content: space-between; gap: 12px; color: var(--ink); font-size: 10px; }
+.return-session li small { color: var(--muted); }
 
 @media (max-width: 760px) {
   .app-topbar { display: flex; min-height: 62px; justify-content: space-between; padding: 0 18px; }
