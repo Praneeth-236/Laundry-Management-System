@@ -81,6 +81,6 @@ describe("laundry workflow", () => {
 
     expect(await screen.findByText(/Your schedule is set for other days/)).not.toBeNull();
     expect(screen.getByRole("checkbox", { name: /Blue shirt/ }).disabled).toBe(true);
-    expect(screen.getByRole("button", { name: /Send selected pieces to laundry/ }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: /Review selected pieces/ }).disabled).toBe(true);
   });
 });
