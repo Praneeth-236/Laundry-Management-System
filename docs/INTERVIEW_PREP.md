@@ -4,7 +4,7 @@ Use this as practice, not a script to memorize. Explain the behavior in your own
 
 ## A 60-90 second project introduction
 
-> I built Washday, a laundry tracker for hostel residents and shared homes. The frontend is React with Vite, and the backend is an Express API on Node. MongoDB stores users, clothing items, laundry events, and sessions through Mongoose. People can organize their clothes, set laundry days, track items through a wash cycle, and report something missing. I focused on ownership checks, server-side sessions, CSRF protection, and transactions so an item status and its laundry history do not get out of sync. I started with a C command-line prototype, then rebuilt the active web app in MERN to learn the full browser-to-database flow. I added a configurable private S3-compatible photo-storage adapter, unit and API integration checks, and a CI workflow. This is still a learning project: production storage, recovery, monitoring, and operational processes must be configured and reviewed before real residents use it.
+> I built Washday, a laundry tracker for hostel residents and shared homes. The frontend is React with Vite, and the backend is an Express API on Node. MongoDB stores users, clothing items, laundry events, and return sessions through Mongoose. Residents can select items, review a handoff, and track how many pieces have returned from each cycle. I focused on ownership checks, server-side sessions, CSRF protection, and transactions so item status, event history, and session progress stay consistent. I started with a C command-line prototype, then rebuilt the active web app in MERN to learn the full browser-to-database flow. I added a configurable private S3-compatible photo-storage adapter, unit and API integration checks, and a CI workflow. This is still a learning project: production storage, recovery, monitoring, and operational processes must be configured and reviewed before real residents use it.
 
 Say the last sentence honestly. It demonstrates engineering judgment instead of overclaiming production readiness.
 
@@ -84,7 +84,9 @@ History grows over time and deserves its own query/index path. Separate event do
 
 **17. Why is a transaction needed?**
 
-Sending to laundry writes a pending event and changes the item's status. Those changes represent one logical operation. A transaction prevents only one of the two writes from committing.
+Sending to laundry creates one return session, creates the pending item events, and changes item statuses. Returning a piece changes the item and event, and can complete the session. Those changes represent one logical operation. A transaction prevents only part of that state transition from committing.
+
+The progress count is derived from event statuses, rather than incremented in a stored counter. That avoids counter drift after duplicate requests or retries. A session remains open for `pending` and `needs_review` items; resolving the final one by marking it returned or missing completes the session.
 
 **18. Why configure a replica set locally?**
 

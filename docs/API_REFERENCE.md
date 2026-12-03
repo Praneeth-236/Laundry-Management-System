@@ -83,9 +83,9 @@ All laundry routes require login.
 | POST | `/api/laundry/:eventId/missing` | Mark a pending item missing from laundry |
 | POST | `/api/laundry/:eventId/review` | Defer an uncertain return; item remains in laundry until resolved |
 
-Start a cycle with `{ "itemIds": ["6655ab...", "6655cd..."] }`. The API rejects duplicates, stale IDs, items belonging to another account, items already missing/in laundry, and attempts outside that account's allowed weekday. Each selected item receives one laundry-event record and changes to `in_laundry` in a MongoDB transaction.
+Start a cycle with `{ "itemIds": ["6655ab...", "6655cd..."] }`. The API rejects duplicates, stale IDs, items belonging to another account, items already missing/in laundry, and attempts outside that account's allowed weekday. It creates a return session, one laundry-event record per item, and changes each item to `in_laundry` in one MongoDB transaction. Returning or reporting a piece updates progress; the session completes when no event remains pending or in review.
 
-`GET /api/laundry` returns `{ laundryDays, currentDay, canSubmit, availableItems, history }`. Each history event includes its item name/category when that item still exists.
+`GET /api/laundry` returns `{ laundryDays, currentDay, canSubmit, availableItems, history, sessions }`. Each history event includes its item name/category when that item still exists. Each recent session includes `expectedItemCount`, derived `returnedCount`, `missingCount`, `unresolvedCount`, and its item events. `pending` and `needs_review` events count as unresolved. Legacy events from before session tracking remain in `history` without a session.
 
 ## Profile
 
