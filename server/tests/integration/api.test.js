@@ -8,6 +8,7 @@ import { join } from "node:path";
 import mongoose from "mongoose";
 import { LaundrySession } from "../../src/models/LaundrySession.js";
 import { ReminderOutbox } from "../../src/models/ReminderOutbox.js";
+import { HandoffReview } from "../../src/models/HandoffReview.js";
 
 process.env.NODE_ENV = "test";
 process.env.MONGODB_URI = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/laundry_test?replicaSet=rs0";
@@ -25,6 +26,7 @@ let residentSecondSession;
 let neighbor;
 let itemId;
 let laundryEventId;
+let residentUserId;
 
 async function call(client, method, path, body, headers = {}) {
   const requestHeaders = new Headers(headers);
@@ -129,6 +131,7 @@ test("registration requires CSRF and rotates the session", async () => {
   const residentName = `resident_${randomUUID().slice(0, 8)}`;
   const neighborName = `neighbor_${randomUUID().slice(0, 8)}`;
   const residentUser = await register(resident, residentName);
+  residentUserId = residentUser.id;
   assert.equal(residentUser.username, residentName);
   const current = await call(resident, "GET", "/auth/me");
   assert.equal(current.data.user.id, residentUser.id);
@@ -366,6 +369,36 @@ test("laundry cycles update item status and history as one workflow", async () =
   const closet = await call(resident, "GET", "/clothes");
   assert.equal(closet.data.items.find((item) => item._id === itemId).status, "available");
   assert.ok(closet.data.items.find((item) => item._id === itemId).lastWashedAt);
+});
+
+test("photo-assisted handoff drafts are owner-scoped, expiring, and confirmed once with the laundry transaction", async () => {
+  const currentDay = new Intl.DateTimeFormat("en", { weekday: "long" }).format(new Date());
+  await call(resident, "PATCH", "/profile/schedule", { laundryDays: [currentDay] });
+  const added = await call(resident, "POST", "/clothes", { name: `Photo handoff ${randomUUID().slice(0, 8)}`, category: "Shirt" });
+  assert.equal(added.response.status, 201);
+
+  const review = await HandoffReview.create({
+    owner: residentUserId,
+    provider: "google-gemini",
+    model: "gemini-test-vision",
+    photoHashes: ["a".repeat(64)],
+    consentedAt: new Date(),
+    suggestions: [{ description: "A blue shirt", category: "Shirt", box2d: [100, 100, 800, 800], candidateItemIds: [added.data.item._id], confidenceBand: "medium", reviewReason: "Pattern is partly covered." }],
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+
+  const confirmed = await call(resident, "POST", "/laundry", { itemIds: [added.data.item._id], handoffReviewId: review._id.toString() });
+  assert.equal(confirmed.response.status, 201);
+  const persisted = await HandoffReview.findById(review._id).lean();
+  assert.equal(persisted.status, "confirmed");
+  assert.deepEqual(persisted.selectedItemIds.map(String), [added.data.item._id]);
+  const cycle = await LaundrySession.findById(persisted.laundrySession).lean();
+  assert.equal(cycle.source, "photo_assisted");
+  assert.equal(cycle.expectedItemCount, 1);
+
+  const replay = await call(resident, "POST", "/laundry", { itemIds: [added.data.item._id], handoffReviewId: review._id.toString() });
+  assert.equal(replay.response.status, 409);
+  assert.equal(await LaundrySession.countDocuments({ handoffReview: review._id }), 1);
 });
 
 test("return sessions track partial returns and complete once every item is resolved", async () => {

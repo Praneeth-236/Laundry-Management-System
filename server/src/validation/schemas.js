@@ -36,6 +36,7 @@ export const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i);
 
 export const sendLaundrySchema = z.object({
   itemIds: z.array(objectIdSchema).min(1).max(100),
+  handoffReviewId: objectIdSchema.optional(),
 }).strict().refine(({ itemIds }) => new Set(itemIds).size === itemIds.length, "Select each item only once.");
 
 export const scheduleSchema = z.object({

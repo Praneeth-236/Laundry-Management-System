@@ -44,14 +44,37 @@ describe("laundry workflow", () => {
     await user.click(screen.getByRole("button", { name: "Confirm handoff" }));
 
     expect(api.post).toHaveBeenCalledWith("/laundry", { itemIds: ["shirt-1"] });
-    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(3));
     expect(screen.getByRole("checkbox", { name: /Blue shirt/ }).checked).toBe(false);
+  });
+
+  it("requires photo consent, presents AI matches for review, then confirms the reviewed handoff", async () => {
+    const user = userEvent.setup();
+    api.get.mockResolvedValueOnce(overview()).mockResolvedValueOnce({ photoAssist: true }).mockResolvedValueOnce(overview());
+    api.post.mockResolvedValueOnce({ handoffReviewId: "review-1", suggestions: [{ description: "A blue shirt", category: "Tops", confidenceBand: "medium", reviewReason: "The pattern is partly covered.", candidateItemIds: ["shirt-1"] }] }).mockResolvedValueOnce({});
+    renderPage();
+
+    const picker = await screen.findByLabelText("Choose 1–5 photos");
+    await user.upload(picker, new File(["photo"], "shirt.jpg", { type: "image/jpeg" }));
+    const analyze = screen.getByRole("button", { name: "Suggest pieces from photos" });
+    expect(analyze.disabled).toBe(true);
+    await user.click(screen.getByRole("checkbox", { name: /I agree to send these photos/ }));
+    await user.click(analyze);
+
+    expect(await screen.findByText("Suggestions are ready for your review")).not.toBeNull();
+    expect(screen.getAllByRole("checkbox", { name: "Blue shirt" })[0].checked).toBe(true);
+    await user.click(screen.getByRole("button", { name: /Review 1 piece/ }));
+    await user.click(screen.getByRole("button", { name: "Confirm handoff" }));
+
+    const submitted = api.post.mock.calls.find(([path]) => path === "/laundry");
+    expect(submitted[1]).toEqual({ itemIds: ["shirt-1"], handoffReviewId: "review-1" });
   });
 
   it("marks a pending item returned and reloads its history", async () => {
     const user = userEvent.setup();
     api.get
       .mockResolvedValueOnce(overview({ history: [{ _id: "event-1", item: available[0], status: "pending", sentAt: "2026-11-15T10:00:00Z" }] }))
+      .mockResolvedValueOnce({ photoAssist: false })
       .mockResolvedValueOnce(overview({ history: [{ _id: "event-1", item: available[0], status: "returned", sentAt: "2026-11-15T10:00:00Z", returnedAt: "2026-11-15T12:00:00Z" }] }));
     api.post.mockResolvedValue({});
     renderPage();

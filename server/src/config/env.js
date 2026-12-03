@@ -27,6 +27,8 @@ const envSchema = z.object({
   SMTP_FROM: z.string().email().optional(),
   GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GEMINI_API_KEY: z.string().trim().min(1).optional(),
+  GEMINI_MODEL: z.string().trim().min(1).max(80).default("gemini-3.8-flash"),
   PUBLIC_APP_URL: z.string().url().default("http://localhost:5173"),
 }).superRefine((config, context) => {
   if (Boolean(config.GOOGLE_CLIENT_ID) !== Boolean(config.GOOGLE_CLIENT_SECRET)) {

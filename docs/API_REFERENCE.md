@@ -87,6 +87,8 @@ All laundry routes require login.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/laundry` | Return schedule, current weekday, available items, and latest 100 events |
+| GET | `/api/laundry/vision` | Check whether optional photo suggestions are configured |
+| POST | `/api/laundry/handoff-preview` | Analyze 1–5 consented laundry photos (5 MB each; 5 requests per resident per 24 hours) |
 | POST | `/api/laundry` | Create a cycle for 1-100 selected item IDs |
 | POST | `/api/laundry/:eventId/return` | Mark a pending item returned |
 | POST | `/api/laundry/:eventId/missing` | Mark a pending item missing from laundry |
@@ -95,6 +97,10 @@ All laundry routes require login.
 Start a cycle with `{ "itemIds": ["6655ab...", "6655cd..."] }`. The API rejects duplicates, stale IDs, items belonging to another account, items already missing/in laundry, and attempts outside that account's allowed weekday. It creates a return session, one laundry-event record per item, and changes each item to `in_laundry` in one MongoDB transaction. Returning or reporting a piece updates progress; the session completes when no event remains pending or in review.
 
 `GET /api/laundry` returns `{ laundryDays, currentDay, canSubmit, availableItems, history, sessions }`. Each history event includes its item name/category when that item still exists. Each recent session includes `expectedItemCount`, derived `returnedCount`, `missingCount`, `unresolvedCount`, and its item events. `pending` and `needs_review` events count as unresolved. Legacy events from before session tracking remain in `history` without a session.
+
+`POST /api/laundry/handoff-preview` is optional and disabled unless `GEMINI_API_KEY` is configured on the server. Send `multipart/form-data` with one to five `photos` fields and `photoConsent=true`. The endpoint validates image signatures, limits each image to 5 MB, resizes photos in memory, and sends input photos plus at most 20 private closet references to Gemini. It stores hashes and suggestion metadata, never newly uploaded files, in a 30-minute review draft. The response includes `handoffReviewId`, candidate closet item IDs, normalized image boxes, and an uncalibrated confidence hint. Suggestions are never proof; the resident must review and choose items before creating a session. Pass the draft ID as `handoffReviewId` with the normal cycle request. Drafts are owner-scoped, expire, and can be confirmed once. Manual selection remains available.
+
+The provider receives submitted photos, closet reference photos, and item names/categories. Google documents that the Gemini API free tier can use submitted content to improve products, while its paid tier states content is not used for that purpose. Use synthetic data with free-tier keys; configure paid access before processing real residents' photos. See [current Gemini API pricing and data terms](https://ai.google.dev/gemini-api/docs/pricing).
 
 ## Profile
 

@@ -21,6 +21,7 @@ The Render blueprint explicitly uses `DEPLOYMENT_MODE=demo`. A real deployment m
 - Upload private clothing photos.
 - Choose your laundry days.
 - Review a handoff, then see returned, missing, and still-expected counts for each laundry session.
+- Optionally request Gemini photo suggestions, review closet matches, and confirm the handoff; a manual selection fallback is always available.
 - Mark items missing, report laundry losses, and mark found items again.
 - See a dashboard of available, missing, and in-laundry items.
 

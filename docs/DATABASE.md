@@ -10,8 +10,10 @@ erDiagram
     USER ||--o{ LAUNDRY_EVENT : records
     USER ||--o{ LAUNDRY_SESSION : starts
     USER ||--o{ REMINDER_OUTBOX : receives
+    USER ||--o{ HANDOFF_REVIEW : reviews
     CLOTHING_ITEM ||--o{ LAUNDRY_EVENT : appears_in
     LAUNDRY_SESSION ||--o{ LAUNDRY_EVENT : groups
+    HANDOFF_REVIEW o|--o| LAUNDRY_SESSION : assists
     USER {
         ObjectId _id
         string username
@@ -61,6 +63,16 @@ erDiagram
         number attempts
         date sentAt
     }
+    HANDOFF_REVIEW {
+        ObjectId owner
+        string provider
+        string model
+        string[] photoHashes
+        date consentedAt
+        string status
+        ObjectId[] selectedItemIds
+        date expiresAt
+    }
 ```
 
 The actual schemas are in `server/src/models/`. The event collection is separate because a clothing item can have many laundry cycles over time. A reference from an event to an item avoids copying names into every history event; the history view populates the current item name and category.
@@ -74,6 +86,10 @@ The `usernameNormalized` unique index ensures two concurrent account-creation re
 ## Reminder outbox document
 
 `ReminderOutbox` stores an opted-in user's local laundry date, reminder type, due time, delivery state, retry count, and temporary claim lease. A unique `(owner, localDate, reminderType)` index prevents duplicate enqueue when several app instances evaluate the same 5:30 PM slot. An atomic `findOneAndUpdate` claim assigns one worker at a time. Old rows expire after 90 days. SMTP and MongoDB do not share a transaction, so delivery is at-least-once: a crash after SMTP accepts the message but before MongoDB records success can cause one retry.
+
+## Photo handoff review document
+
+`HandoffReview` records a consented AI-assisted intake draft: provider/model, hashes of the new photos, structured garment suggestions, candidate closet item IDs, confirmation state and expiration. New handoff photos are processed in memory and discarded; photo hashes are audit identifiers, not reversible copies. Drafts are owner-scoped, expire after 30 minutes, and once confirmed their metadata is retained for 90 days. The confirming `/laundry` request checks the active draft and creates the laundry session, events, clothing state updates, and draft confirmation in one transaction. No raw model output is trusted; it is parsed against a strict schema and IDs are mapped only to that resident's active closet.
 
 ## Clothing item document
 
@@ -123,6 +139,7 @@ Sending a group writes the session, its item events, and each item's status. Ret
 - `LaundrySession(owner, startedAt desc)`: recent return sessions for the signed-in resident.
 - `User(laundryRemindersEnabled, emailVerifiedAt)`: locate verified residents who opted into reminder delivery.
 - `ReminderOutbox(owner, localDate, reminderType)`: unique idempotency key; outbox delivery indexes support claims and TTL cleanup.
+- `HandoffReview(expiresAt)`: TTL cleanup for abandoned photo reviews; `HandoffReview(owner, createdAt desc)` supports account export and audit history.
 
 MongoDB aggregation groups clothing counts for the dashboard. Laundry history uses `populate` to read item name/category for display.
 

@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import { ClothingItem } from "../models/ClothingItem.js";
 import { LaundryEvent } from "../models/LaundryEvent.js";
 import { LaundrySession } from "../models/LaundrySession.js";
+import { HandoffReview } from "../models/HandoffReview.js";
 import { User } from "../models/User.js";
 import { HttpError } from "../utils/httpError.js";
 import { withTransaction } from "../utils/transactions.js";
@@ -38,6 +39,7 @@ export async function getLaundryOverview(req, res) {
       return {
         _id: session._id,
         status: session.status,
+        source: session.source,
         startedAt: session.startedAt,
         finishedAt: session.finishedAt,
         expectedItemCount: session.expectedItemCount,
@@ -56,6 +58,7 @@ export async function sendToLaundry(req, res) {
     throw new HttpError(400, parsed.error.issues.map((issue) => issue.message).join(" "), "INVALID_INPUT");
   }
   const itemIds = parsed.data.itemIds.map((id) => new Types.ObjectId(id));
+  const handoffReviewId = parsed.data.handoffReviewId ? new Types.ObjectId(parsed.data.handoffReviewId) : null;
   const user = await User.findById(req.session.userId).select("laundryDays").lean();
   const currentDay = new Intl.DateTimeFormat("en", { weekday: "long" }).format(new Date());
   if (!user?.laundryDays.includes(currentDay)) {
@@ -64,6 +67,15 @@ export async function sendToLaundry(req, res) {
 
   const sentAt = new Date();
   await withTransaction(async (session) => {
+    const handoffReview = handoffReviewId ? await HandoffReview.findOne({
+      _id: handoffReviewId,
+      owner: req.session.userId,
+      status: "awaiting_confirmation",
+      expiresAt: { $gt: sentAt },
+    }).session(session) : null;
+    if (handoffReviewId && !handoffReview) {
+      throw new HttpError(409, "This photo review expired or was already used. Analyze the photos again or select items manually.", "HANDOFF_REVIEW_EXPIRED");
+    }
     const available = await ClothingItem.find({
       _id: { $in: itemIds }, owner: req.session.userId, status: "available", archivedAt: null,
     }).select("_id").session(session).lean();
@@ -73,6 +85,8 @@ export async function sendToLaundry(req, res) {
 
     const returnSession = await LaundrySession.create([{
       owner: req.session.userId,
+      source: handoffReviewId ? "photo_assisted" : "manual",
+      handoffReview: handoffReviewId,
       expectedItemCount: itemIds.length,
       startedAt: sentAt,
     }], { session });
@@ -93,6 +107,15 @@ export async function sendToLaundry(req, res) {
     );
     if (updated.modifiedCount !== itemIds.length) {
       throw new HttpError(409, "The selected items changed while this request was being saved.", "ITEMS_CHANGED");
+    }
+
+    if (handoffReview) {
+      handoffReview.status = "confirmed";
+      handoffReview.selectedItemIds = itemIds;
+      handoffReview.laundrySession = returnSession[0]._id;
+      handoffReview.confirmedAt = sentAt;
+      handoffReview.expiresAt = new Date(sentAt.getTime() + 90 * 24 * 60 * 60 * 1000);
+      await handoffReview.save({ session });
     }
   });
 
