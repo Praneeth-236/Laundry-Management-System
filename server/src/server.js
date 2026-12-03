@@ -1,8 +1,11 @@
 import { app } from "./app.js";
 import { closeDatabase, connectDatabase } from "./config/database.js";
 import { env } from "./config/env.js";
+import { startLaundryReminderWorker } from "./services/laundryReminders.js";
 
 await connectDatabase();
+const reminderWorker = startLaundryReminderWorker();
+void reminderWorker.runOnce();
 const server = app.listen(env.PORT, () => {
   console.info(`Laundry API listening on http://localhost:${env.PORT}`);
 });
@@ -23,6 +26,8 @@ async function shutdown(signal) {
   forceClose.unref();
   server.close(async (error) => {
     clearTimeout(forceClose);
+    reminderWorker.stop();
+    await reminderWorker.drain();
     const results = await Promise.allSettled([closeDatabase(), app.locals.sessionStore.close()]);
     const failure = results.find((result) => result.status === "rejected");
     if (error || failure) {

@@ -8,9 +8,10 @@ import { User } from "../models/User.js";
 import { ClothingItem } from "../models/ClothingItem.js";
 import { LaundryEvent } from "../models/LaundryEvent.js";
 import { LaundrySession } from "../models/LaundrySession.js";
+import { ReminderOutbox } from "../models/ReminderOutbox.js";
 import { HttpError } from "../utils/httpError.js";
 import { userView } from "../services/userView.js";
-import { accountDeletionSchema, passwordChangeSchema, recoveryEmailUpdateSchema, scheduleSchema } from "../validation/schemas.js";
+import { accountDeletionSchema, passwordChangeSchema, recoveryEmailUpdateSchema, reminderPreferencesSchema, scheduleSchema } from "../validation/schemas.js";
 
 const recentAuthenticationWindowMs = 5 * 60 * 1000;
 
@@ -32,6 +33,20 @@ export async function updateSchedule(req, res) {
     { $set: { laundryDays: laundryDaysSelected } },
     { new: true, runValidators: true },
   );
+  if (!user) throw new HttpError(404, "Account not found.", "USER_NOT_FOUND");
+  res.json({ user: userView(user) });
+}
+
+export async function updateReminderPreferences(req, res) {
+  const parsed = reminderPreferencesSchema.safeParse(req.body);
+  if (!parsed.success) throw new HttpError(400, "Choose a valid timezone and reminder preference.", "INVALID_REMINDER_PREFERENCES");
+  if (parsed.data.laundryRemindersEnabled) {
+    const user = await User.findById(req.session.userId).select("email emailVerifiedAt");
+    if (!user) throw new HttpError(404, "Account not found.", "USER_NOT_FOUND");
+    if (!emailService.enabled) throw new HttpError(503, "Email reminders are not configured yet.", "EMAIL_NOT_CONFIGURED");
+    if (!user.email || !user.emailVerifiedAt) throw new HttpError(400, "Verify a recovery email before enabling reminders.", "VERIFIED_EMAIL_REQUIRED");
+  }
+  const user = await User.findByIdAndUpdate(req.session.userId, { $set: parsed.data }, { new: true, runValidators: true });
   if (!user) throw new HttpError(404, "Account not found.", "USER_NOT_FOUND");
   res.json({ user: userView(user) });
 }
@@ -104,16 +119,17 @@ export async function updateRecoveryEmail(req, res) {
 }
 
 export async function exportAccount(req, res) {
-  const user = await User.findById(req.session.userId).select("username email emailVerifiedAt laundryDays categories createdAt").lean();
+  const user = await User.findById(req.session.userId).select("username email emailVerifiedAt laundryDays timezone laundryRemindersEnabled categories createdAt").lean();
   if (!user) throw new HttpError(404, "Account not found.", "USER_NOT_FOUND");
-  const [items, events, sessions] = await Promise.all([
+  const [items, events, sessions, reminders] = await Promise.all([
     ClothingItem.find({ owner: user._id }).select("name category status lostAt lastWashedAt archivedAt createdAt updatedAt").lean(),
     LaundryEvent.find({ owner: user._id }).select("item session sentAt returnedAt status createdAt updatedAt").lean(),
     LaundrySession.find({ owner: user._id }).select("events expectedItemCount status startedAt finishedAt createdAt updatedAt").lean(),
+    ReminderOutbox.find({ owner: user._id }).select("localDate reminderType dueAt status attempts sentAt createdAt").lean(),
   ]);
   res.setHeader("Content-Disposition", "attachment; filename=washday-account-export.json");
   res.setHeader("Cache-Control", "private, no-store");
-  res.json({ exportedAt: new Date().toISOString(), account: user, items, laundryEvents: events, laundrySessions: sessions });
+  res.json({ exportedAt: new Date().toISOString(), account: user, items, laundryEvents: events, laundrySessions: sessions, reminders });
 }
 
 export async function deleteAccount(req, res) {
@@ -136,6 +152,7 @@ export async function deleteAccount(req, res) {
     await mongoSession.withTransaction(async () => {
       await LaundryEvent.deleteMany({ owner: user._id }, { session: mongoSession });
       await LaundrySession.deleteMany({ owner: user._id }, { session: mongoSession });
+      await ReminderOutbox.deleteMany({ owner: user._id }, { session: mongoSession });
       await ClothingItem.deleteMany({ owner: user._id }, { session: mongoSession });
       await User.db.collection("sessions").deleteMany({
         session: { $regex: `\"userId\":\"${user._id.toString()}\"` },

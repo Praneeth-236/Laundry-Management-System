@@ -185,6 +185,8 @@ input::placeholder { color: #a6b0aa; }
 .missing-card small { color: var(--muted); font-size: 10px; }
 .missing-card .button { margin-left: auto; }
 .preferences-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 15px; }
+.checkbox-row { display: flex; align-items: center; gap: 10px; }
+.checkbox-row input { width: 18px; height: 18px; accent-color: var(--green); }
 .account-data-panel { margin-top: 16px; }
 .delete-account-form { margin-top: 18px; max-width: 420px; }
 .button-danger { background: #a9453d; color: #fff; border: 1px solid #a9453d; }

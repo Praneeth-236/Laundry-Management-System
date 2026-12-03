@@ -9,6 +9,7 @@ erDiagram
     USER ||--o{ CLOTHING_ITEM : owns
     USER ||--o{ LAUNDRY_EVENT : records
     USER ||--o{ LAUNDRY_SESSION : starts
+    USER ||--o{ REMINDER_OUTBOX : receives
     CLOTHING_ITEM ||--o{ LAUNDRY_EVENT : appears_in
     LAUNDRY_SESSION ||--o{ LAUNDRY_EVENT : groups
     USER {
@@ -17,6 +18,8 @@ erDiagram
         string usernameNormalized
         string passwordHash
         string[] laundryDays
+        string timezone
+        boolean laundryRemindersEnabled
         string[] categories
     }
     CLOTHING_ITEM {
@@ -48,15 +51,29 @@ erDiagram
         date startedAt
         date finishedAt
     }
+    REMINDER_OUTBOX {
+        ObjectId _id
+        ObjectId owner
+        string localDate
+        string reminderType
+        date dueAt
+        string status
+        number attempts
+        date sentAt
+    }
 ```
 
 The actual schemas are in `server/src/models/`. The event collection is separate because a clothing item can have many laundry cycles over time. A reference from an event to an item avoids copying names into every history event; the history view populates the current item name and category.
 
 ## User document
 
-`User` holds account identity, the bcrypt password hash, selected laundry weekdays, and custom categories. `usernameNormalized` is lowercased for case-insensitive login. `passwordHash` is marked `select: false`, so normal user queries do not return it accidentally. Sign-in explicitly requests it.
+`User` holds account identity, the bcrypt password hash, selected laundry weekdays, a saved IANA timezone, an opt-in reminder flag, and custom categories. `usernameNormalized` is lowercased for case-insensitive login. `passwordHash` is marked `select: false`, so normal user queries do not return it accidentally. Sign-in explicitly requests it.
 
 The `usernameNormalized` unique index ensures two concurrent account-creation requests cannot claim the same username. Application checks provide a friendly error; the database index is the final authority.
+
+## Reminder outbox document
+
+`ReminderOutbox` stores an opted-in user's local laundry date, reminder type, due time, delivery state, retry count, and temporary claim lease. A unique `(owner, localDate, reminderType)` index prevents duplicate enqueue when several app instances evaluate the same 5:30 PM slot. An atomic `findOneAndUpdate` claim assigns one worker at a time. Old rows expire after 90 days. SMTP and MongoDB do not share a transaction, so delivery is at-least-once: a crash after SMTP accepts the message but before MongoDB records success can cause one retry.
 
 ## Clothing item document
 
@@ -104,6 +121,8 @@ Sending a group writes the session, its item events, and each item's status. Ret
 - `LaundryEvent(item)` partial unique for pending events: one active cycle per item.
 - `LaundryEvent(owner, sentAt desc)`: owner history in newest-first order.
 - `LaundrySession(owner, startedAt desc)`: recent return sessions for the signed-in resident.
+- `User(laundryRemindersEnabled, emailVerifiedAt)`: locate verified residents who opted into reminder delivery.
+- `ReminderOutbox(owner, localDate, reminderType)`: unique idempotency key; outbox delivery indexes support claims and TTL cleanup.
 
 MongoDB aggregation groups clothing counts for the dashboard. Laundry history uses `populate` to read item name/category for display.
 

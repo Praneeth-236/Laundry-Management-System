@@ -4,9 +4,10 @@ import { User } from "../models/User.js";
 import { ClothingItem } from "../models/ClothingItem.js";
 import { LaundryEvent } from "../models/LaundryEvent.js";
 import { LaundrySession } from "../models/LaundrySession.js";
+import { ReminderOutbox } from "../models/ReminderOutbox.js";
 
 export async function ensureDatabaseIndexes() {
-  await Promise.all([User.createIndexes(), ClothingItem.createIndexes(), LaundryEvent.createIndexes(), LaundrySession.createIndexes()]);
+  await Promise.all([User.createIndexes(), ClothingItem.createIndexes(), LaundryEvent.createIndexes(), LaundrySession.createIndexes(), ReminderOutbox.createIndexes()]);
   await mongoose.connection.collection("rate_limits").createIndex(
     { resetAt: 1 },
     { expireAfterSeconds: 0, name: "rate_limit_expiry" },

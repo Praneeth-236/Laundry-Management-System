@@ -100,6 +100,10 @@ It permits only one laundry event with `status: pending` for a clothing item. Co
 
 The dashboard groups active clothing by status and counts each group in MongoDB rather than loading every clothing record into Node just to count it.
 
+**How are 5:30 PM reminders scheduled safely across multiple instances?**
+
+The worker evaluates each opted-in resident's laundry days in their saved IANA timezone. It inserts a MongoDB outbox row with a unique `(owner, localDate, reminderType)` key, then claims due work with an atomic update and a short lease. Failed mail attempts get bounded exponential backoff. This avoids a separate Redis dependency and prevents concurrent instances from normally claiming the same row. It is at-least-once delivery: SMTP and MongoDB cannot commit together, so a crash after SMTP accepts mail and before the success update may cause a retry. The tests cover timezone offsets, daylight-saving transitions, cancellation, and content.
+
 ### Security
 
 **21. Why server-side sessions instead of JWTs?**
@@ -168,6 +172,7 @@ Add hostel/workspace membership, machine and reservation models, conflict-safe q
 | Browser API and CSRF header | `client/src/api.js`, `server/src/middleware/csrf.js` |
 | Login and sessions | `client/src/context/AuthContext.jsx`, `server/src/controllers/authController.js`, `server/src/app.js` |
 | Shared login rate limit | `server/src/routes/authRoutes.js`, `server/src/middleware/mongoRateLimitStore.js`, `server/src/config/database.js` |
+| Local-time email reminders | `server/src/services/laundryReminders.js`, `server/src/models/ReminderOutbox.js`, `server/src/services/emailService.js` |
 | Clothing ownership | `server/src/controllers/clothingController.js`, `server/src/models/ClothingItem.js` |
 | Laundry transaction | `server/src/controllers/laundryController.js`, `server/src/utils/transactions.js`, `server/src/models/LaundryEvent.js` |
 | Environment and database | `server/src/config/env.js`, `server/src/config/database.js` |

@@ -46,6 +46,8 @@ Example current-user response:
     "emailVerified": false,
     "hasPassword": true,
     "googleConnected": false,
+    "timezone": null,
+    "laundryRemindersEnabled": false,
     "laundryDays": ["Monday", "Thursday"],
     "categories": []
   }
@@ -101,13 +103,16 @@ All profile routes require login.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | PATCH | `/api/profile/schedule` | Replace allowed days with `{ "laundryDays": ["Monday", "Thursday"] }` |
+| PATCH | `/api/profile/reminders` | Save `{ "timezone": "Asia/Kolkata", "laundryRemindersEnabled": true }`; enabling requires a verified email and configured SMTP |
 | PATCH | `/api/profile/password` | Change password with `currentPassword`, `newPassword`, `confirmPassword` |
 | PATCH | `/api/profile/email` | Set a recovery email with `email` and `currentPassword`; verification is separate |
-| GET | `/api/profile/export` | Download account, clothing, and laundry history as private JSON |
+| GET | `/api/profile/export` | Download account, clothing, laundry history, and reminder history as private JSON |
 | DELETE | `/api/profile/account` | Permanently delete account data and photos after confirming `currentPassword` |
 
 An empty `laundryDays` array means laundry cannot be sent on any weekday until the schedule is changed.
-The export is a point-in-time copy and excludes photo contents. Account deletion is irreversible; the server verifies the current password, deletes owned records and all account sessions in a MongoDB transaction, then removes photo files.
+The export is a point-in-time copy and excludes photo contents. Account deletion is irreversible; the server verifies the current password or recent Google sign-in, deletes owned records, reminder jobs, and all account sessions in a MongoDB transaction, then removes photo files.
+
+Laundry reminders are opt-in. The worker evaluates the selected weekdays in the saved IANA timezone and queues one message at 17:30 local time. `ReminderOutbox` has a unique `(owner, localDate, reminderType)` index, a delivery lease for multiple app instances, bounded retries, and a 90-day TTL. Email delivery is at-least-once: a process crash after SMTP accepts a message but before MongoDB records `sent` can cause a retry. Pause reminders in Profile; unverified emails cannot enable them.
 
 ## Health and errors
 

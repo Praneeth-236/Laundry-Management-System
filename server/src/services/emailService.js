@@ -42,5 +42,14 @@ export function createEmailService({ host, port = 587, secure = false, user, pas
         html: `<p>Hi ${username},</p><p><a href="${link}">Choose a new Washday password</a></p><p>This link expires in 30 minutes. If you did not request a reset, ignore this email.</p>`,
       });
     },
+    async sendLaundryReminder({ email, username, localDate }) {
+      const link = `${baseUrl}/dashboard`;
+      return send({
+        to: email,
+        subject: "Laundry day is today",
+        text: `Hi ${username},\n\nToday (${localDate}) is one of your laundry days. Remember to drop off and collect your Washday bag.\n\nOpen Washday: ${link}\n\nYou can pause reminders in your profile settings.`,
+        html: `<p>Hi ${username},</p><p>Today (${localDate}) is one of your laundry days. Remember to drop off and collect your Washday bag.</p><p><a href="${link}">Open Washday</a></p><p>You can pause reminders in your profile settings.</p>`,
+      });
+    },
   });
 }

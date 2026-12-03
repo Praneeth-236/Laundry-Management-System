@@ -42,6 +42,14 @@ export const scheduleSchema = z.object({
   laundryDays: z.array(z.enum(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])).max(7),
 }).strict();
 
+export const reminderPreferencesSchema = z.object({
+  timezone: z.string().trim().min(1).max(64).refine((timezone) => {
+    try { new Intl.DateTimeFormat("en", { timeZone: timezone }); return true; }
+    catch { return false; }
+  }, "Choose a valid timezone."),
+  laundryRemindersEnabled: z.boolean(),
+}).strict();
+
 export const passwordChangeSchema = z.object({
   currentPassword: z.string().min(1).max(256).optional(),
   newPassword: passwordSchema,

@@ -38,6 +38,8 @@ The free instance's file system is temporary. With the default `PHOTO_STORAGE_DR
 
 The demo does not currently have SMTP configured. Until you configure it, email verification and password reset are unavailable, and test accounts cannot recover a forgotten password. Keep SMTP credentials only in Render's secret environment settings.
 
+After SMTP is configured and a resident verifies their email, they can enable 5:30 PM local-time laundry reminders from Profile. Reminders are opt-in and can be paused there. The worker uses a MongoDB outbox and does not require a separate Redis service; monitor its failure logs and SMTP delivery dashboard during a pilot.
+
 ### Configure Google sign-in (optional)
 
 1. In Google Cloud Console, configure an OAuth client for a web application and register the exact callback URI `https://<your-washday-host>/api/auth/google/callback` (for local Vite development, `http://localhost:5173/api/auth/google/callback`).

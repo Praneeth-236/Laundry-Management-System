@@ -63,10 +63,10 @@ AI suggestions are never accepted silently. Every uncertain match has a confirma
 
 - [x] Add Google OAuth callback, state/nonce validation, verified email mapping, and account-linking rules.
 - [x] Keep password login and recovery available as an alternative; Google-only accounts can add a password after recent sign-in.
-- [ ] Add timezone and reminder time to profile preferences; default to `17:30` in the chosen timezone.
-- [ ] Add a durable reminder job/outbox with a unique key `(user, local_date, reminder_type)`.
-- [ ] Send through SMTP or a transactional provider and record delivery status without logging message contents.
-- [ ] Add unsubscribe/pause controls and tests around daylight-saving transitions.
+- [x] Add an IANA timezone and opt-in reminder setting to profile; send at `17:30` local time.
+- [x] Add a durable MongoDB outbox with a unique key `(user, local_date, reminder_type)`, an atomic worker lease, and bounded retries.
+- [x] Send through SMTP and record delivery status without logging message contents; users can pause reminders in Profile.
+- [x] Test local weekdays, different UTC offsets, DST transitions, cancellation, and email content. Delivery is at-least-once if SMTP accepts a message immediately before a process crash.
 
 ### Phase 5 — production release
 
@@ -81,7 +81,7 @@ AI suggestions are never accepted silently. Every uncertain match has a confirma
 
 ```text
 LaundrySession (implemented)
-  owner, eventIds[], expectedItemCount, status, startedAt, finishedAt
+  owner, events[], expectedItemCount, status, startedAt, finishedAt
 
 LaundryHandoff
   owner, imageKeys[], selectedItemIds[], status, createdAt, confirmedAt
@@ -92,9 +92,9 @@ ReturnSession
   scans[{ itemId, imageKey, confidence, method, scannedAt }]
   startedAt, finishedAt, notes
 
-ReminderJob
-  owner, localDate, timezone, type, scheduledFor, status, sentAt, attempts
-  unique(owner, localDate, type)
+ReminderOutbox (implemented)
+  owner, localDate, reminderType, dueAt, status, attempts, nextAttemptAt, leaseUntil, sentAt
+  unique(owner, localDate, reminderType); expire after 90 days
 ```
 
 `ReturnSession` is the planned computer-vision scanning model. The current `LaundrySession` groups manual item events and derives progress from those events; it does not store camera scans.

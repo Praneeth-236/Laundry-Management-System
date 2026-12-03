@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import mongoose from "mongoose";
 import { LaundrySession } from "../../src/models/LaundrySession.js";
+import { ReminderOutbox } from "../../src/models/ReminderOutbox.js";
 
 process.env.NODE_ENV = "test";
 process.env.MONGODB_URI = process.env.TEST_MONGODB_URI || "mongodb://127.0.0.1:27017/laundry_test?replicaSet=rs0";
@@ -133,6 +134,41 @@ test("registration requires CSRF and rotates the session", async () => {
   assert.equal(current.data.user.id, residentUser.id);
 
   await register(neighbor, neighborName);
+});
+
+test("reminder preferences validate timezone and require configured mail delivery", async () => {
+  const invalid = await call(resident, "PATCH", "/profile/reminders", {
+    timezone: "Invalid/Timezone",
+    laundryRemindersEnabled: false,
+  });
+  assert.equal(invalid.response.status, 400);
+  assert.equal(invalid.data.error.code, "INVALID_REMINDER_PREFERENCES");
+
+  const saved = await call(resident, "PATCH", "/profile/reminders", {
+    timezone: "Asia/Kolkata",
+    laundryRemindersEnabled: false,
+  });
+  assert.equal(saved.response.status, 200);
+  assert.equal(saved.data.user.timezone, "Asia/Kolkata");
+  assert.equal(saved.data.user.laundryRemindersEnabled, false);
+
+  const enabled = await call(resident, "PATCH", "/profile/reminders", {
+    timezone: "Asia/Kolkata",
+    laundryRemindersEnabled: true,
+  });
+  assert.equal(enabled.response.status, 503);
+  assert.equal(enabled.data.error.code, "EMAIL_NOT_CONFIGURED");
+});
+
+test("reminder outbox enforces one job per resident and local date", async () => {
+  const owner = new mongoose.Types.ObjectId();
+  const fields = { owner, localDate: "2026-12-01", reminderType: "laundry_day", dueAt: new Date("2026-12-01T12:00:00.000Z") };
+  try {
+    await ReminderOutbox.create(fields);
+    await assert.rejects(ReminderOutbox.create(fields), (error) => error.code === 11000);
+  } finally {
+    await ReminderOutbox.deleteMany({ owner });
+  }
 });
 
 test("database migrations persist completion and skip applied work", async () => {
@@ -433,6 +469,15 @@ test("account data can be exported and account deletion removes owned records", 
   assert.ok(exportResult.data.laundryEvents.some((event) => event.item === itemId));
   assert.ok(exportResult.data.laundrySessions.some((session) => session.expectedItemCount === 2));
 
+  await ReminderOutbox.create({
+    owner: exportResult.data.account._id,
+    localDate: "2026-12-03",
+    reminderType: "laundry_day",
+    dueAt: new Date("2026-12-03T12:00:00.000Z"),
+  });
+  const exportAfterReminder = await call(resident, "GET", "/profile/export");
+  assert.equal(exportAfterReminder.data.reminders.length, 1);
+
   await csrf(residentSecondSession);
   const secondLogin = await call(residentSecondSession, "POST", "/auth/login", {
     username: exportResult.data.account.username,
@@ -448,6 +493,7 @@ test("account data can be exported and account deletion removes owned records", 
   const deleted = await call(resident, "DELETE", "/profile/account", { currentPassword: "washday-updated-passphrase-2026" });
   assert.equal(deleted.response.status, 204);
   assert.equal(await LaundrySession.countDocuments({ owner: exportResult.data.account.id }), 0);
+  assert.equal(await ReminderOutbox.countDocuments({ owner: exportResult.data.account._id }), 0);
   await assert.rejects(readFile(join(process.env.UPLOAD_DIR, accountPhotoKey)), { code: "ENOENT" });
   const signedOut = await call(resident, "GET", "/auth/me");
   assert.equal(signedOut.data.user, null);

@@ -142,7 +142,7 @@ The original C source remains under `legacy/c-prototype/`; the Flask experiment 
 
 ## Current limits before real users
 
-- Laundry days use the server's local time zone; personal time-zone settings and reminders are not implemented.
+- Laundry days can have opt-in 5:30 PM reminders in a saved IANA timezone. Reminders require a verified email and configured SMTP; the current demo has neither configured.
 - This release tracks personal items and cycles. Shared machine booking, queues, and hostel administration are next-stage product work.
 - Local disk remains the default for development. The server can use a private S3-compatible bucket for durable photos; configure it before a production deploy and keep object deletion and retention policies enabled.
 - The automated suite covers validation, CSRF, authentication, registration/session rotation, ownership isolation, private photo access and cleanup, local/S3-compatible storage adapters, account export/deletion, a complete laundry return, and concurrent submissions; GitHub Actions runs API integration tests against a disposable MongoDB replica set.
