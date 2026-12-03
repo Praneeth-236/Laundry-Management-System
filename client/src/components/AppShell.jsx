@@ -19,23 +19,14 @@ export function AppShell() {
 
   return (
     <div className="app-frame">
-      <aside className="sidebar">
+      <header className="app-topbar">
         <NavLink className="brand" to="/dashboard"><span className="brand-mark">w</span><span>Washday</span></NavLink>
-        <div className="sidebar-label">YOUR SPACE</div>
-        <nav className="side-nav" aria-label="Main navigation">
-          {links.map(([to, label, icon]) => (
-            <NavLink key={to} to={to} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-              <span className="nav-icon" aria-hidden="true">{icon}</span>{label}
-            </NavLink>
-          ))}
+        <nav className="top-nav" aria-label="Main navigation">
+          {links.slice(0, 3).map(([to, label]) => <NavLink key={to} to={to} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>{label}</NavLink>)}
         </nav>
-        <div className="sidebar-bottom">
-          <div className="user-chip"><span className="avatar">{user?.username?.[0]?.toUpperCase()}</span><span><strong>{user?.username}</strong><small>Personal space</small></span></div>
-          <button className="text-button" onClick={logout}>Sign out <span aria-hidden="true">↗</span></button>
-        </div>
-      </aside>
+        <div className="topbar-actions"><span className="space-chip">Personal space</span><span className="avatar">{user?.username?.[0]?.toUpperCase()}</span><button className="text-button" onClick={logout}>Sign out</button></div>
+      </header>
       <main className="main-panel">
-        <header className="mobile-header"><NavLink className="brand" to="/dashboard"><span className="brand-mark">w</span><span>Washday</span></NavLink><span className="mobile-greeting">Hi, {user?.username}</span></header>
         <nav className="mobile-nav" aria-label="Mobile navigation">
           {links.map(([to, label, icon]) => <NavLink key={to} to={to} aria-label={label} title={label} className={({ isActive }) => `mobile-nav-link${isActive ? " active" : ""}`}>{icon}</NavLink>)}
         </nav>
