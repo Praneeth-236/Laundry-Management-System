@@ -37,7 +37,10 @@ describe("laundry workflow", () => {
     renderPage();
 
     await user.click(await screen.findByRole("checkbox", { name: /Blue shirt/ }));
-    await user.click(screen.getByRole("button", { name: /Send 1 piece to laundry/ }));
+    await user.click(screen.getByRole("button", { name: /Review 1 piece/ }));
+    expect(screen.getByText("Blue shirt", { selector: ".handoff-review span" })).not.toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirm handoff" }));
 
     expect(api.post).toHaveBeenCalledWith("/laundry", { itemIds: ["shirt-1"] });
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
@@ -59,12 +62,25 @@ describe("laundry workflow", () => {
     expect(screen.queryByRole("button", { name: "Mark returned" })).toBeNull();
   });
 
+  it("flags an uncertain item for review and leaves it resolvable", async () => {
+    const user = userEvent.setup();
+    api.get.mockResolvedValue(overview({ history: [{ _id: "event-review", item: available[0], status: "pending", sentAt: "2026-11-15T10:00:00Z" }] }));
+    api.post.mockResolvedValue({});
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Needs review" }));
+
+    expect(api.post).toHaveBeenCalledWith("/laundry/event-review/review", {});
+    expect(await screen.findByText("Needs review")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Mark returned" })).not.toBeNull();
+  });
+
   it("prevents starting a cycle outside the resident's schedule", async () => {
     api.get.mockResolvedValue(overview({ canSubmit: false, currentDay: "Tuesday" }));
     renderPage();
 
     expect(await screen.findByText(/Your schedule is set for other days/)).not.toBeNull();
     expect(screen.getByRole("checkbox", { name: /Blue shirt/ }).disabled).toBe(true);
-    expect(screen.getByRole("button", { name: /Send selected pieces to laundry/ }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: /Review selected pieces/ }).disabled).toBe(true);
   });
 });

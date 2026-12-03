@@ -90,6 +90,18 @@ after(async () => {
   await rm(process.env.UPLOAD_DIR, { recursive: true, force: true });
 });
 
+test("liveness succeeds independently from database readiness", async () => {
+  const response = await fetch(`${baseUrl}/api/health/live`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok" });
+});
+
+test("readiness reports the database connection", async () => {
+  const response = await fetch(`${baseUrl}/api/health`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok", database: "connected" });
+});
+
 test("registration requires CSRF and rotates the session", async () => {
   const signedOut = await call(resident, "GET", "/auth/me?token=must-not-be-logged");
   assert.equal(signedOut.response.status, 200);
@@ -298,6 +310,13 @@ test("laundry cycles update item status and history as one workflow", async () =
 
   const duplicate = await call(resident, "POST", "/laundry", { itemIds: [itemId] });
   assert.equal(duplicate.response.status, 409);
+
+  const needsReview = await call(resident, "POST", `/laundry/${laundryEventId}/review`, {});
+  assert.equal(needsReview.response.status, 200);
+  const reviewState = await call(resident, "GET", "/laundry");
+  assert.equal(reviewState.data.history.find((record) => record._id === laundryEventId).status, "needs_review");
+  const stillInLaundry = await call(resident, "GET", "/clothes");
+  assert.equal(stillInLaundry.data.items.find((item) => item._id === itemId).status, "in_laundry");
 
   const returned = await call(resident, "POST", `/laundry/${laundryEventId}/return`, {});
   assert.equal(returned.response.status, 200);

@@ -23,6 +23,8 @@ The Render blueprint explicitly uses `DEPLOYMENT_MODE=demo`. A real deployment m
 - Mark items missing, report laundry losses, and mark found items again.
 - See a dashboard of available, missing, and in-laundry items.
 
+The next product direction is documented in the [Washday product plan](docs/PRODUCT_PLAN.md): bulk photo handoff, guided return scanning, Google sign-in, 17:30 reminders, and the visual redesign checklist.
+
 ## Stack
 
 - **MongoDB 8** stores account, clothing, laundry-event, and session documents.
@@ -59,7 +61,10 @@ You need Node.js 22.12 or newer in the 22.x line, npm, and Docker Desktop.
    docker compose up -d mongo
    npm run db:init
    npm run db:migrate
+   npm run db:seed:demo
    ```
+
+   This creates the fictional `demo_resident` account and sample clothing for a local walkthrough. The command is refused outside development demo mode.
 
    Wait until `localhost:27017` is elected primary. `docker compose exec mongo mongosh --quiet --eval "rs.status().myState"` should print `1`.
 

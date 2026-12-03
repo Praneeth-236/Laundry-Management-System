@@ -5,7 +5,7 @@ import helmet from "helmet";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { env } from "./config/env.js";
-import { health } from "./controllers/healthController.js";
+import { health, liveness } from "./controllers/healthController.js";
 import { dashboardStats } from "./controllers/clothingController.js";
 import { requireAuthentication } from "./middleware/authentication.js";
 import { asyncRoute } from "./middleware/asyncRoute.js";
@@ -48,6 +48,7 @@ export function createApp() {
 
   // The synchronizer token is checked before any state-changing API route.
   app.use("/api", protectAgainstCsrf);
+  app.get("/api/health/live", liveness);
   app.get("/api/health", health);
   app.use("/api/auth", authRoutes);
   app.use("/api/clothes", clothingRoutes);
