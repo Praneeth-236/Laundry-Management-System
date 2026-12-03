@@ -25,16 +25,16 @@ AI suggestions are never accepted silently. Every uncertain match has a confirma
 
 ### Phase 0 — product and design foundation
 
-- [ ] Write the resident journey: prepare bag → hand over → receive → resolve exceptions.
-- [ ] Define the state machine: `available`, `selected`, `in_laundry`, `returned`, `missing`, `needs_review`.
-- [ ] Decide the visual direction and lock the Washday tokens: type, colors, spacing, radii, status colors, motion, and illustration style.
+- [x] Write the resident journey: prepare bag → hand over → receive → resolve exceptions.
+- [x] Define the state machine: `available`, `selected`, `in_laundry`, `returned`, `missing`, `needs_review`.
+- [x] Choose the warm editorial direction: off-white surfaces, ink/indigo structure, and orange handoff accents. The current CSS tokens are the first implementation of this direction.
 - [ ] Design mobile-first screens for Handoff, Live Return Scan, Missing Items, and Reminder Settings.
 - [ ] Add accessibility rules: keyboard operation, visible focus, reduced motion, camera permission explanation, and non-camera fallback.
 
 ### Phase 1 — make the manual workflow excellent
 
-- [ ] Replace the current checkbox-heavy laundry page with a two-step Handoff flow.
-- [ ] Add a review screen showing selected pieces, count, and a clear confirmation action.
+- [x] Replace the current checkbox-heavy laundry page with a two-step Handoff flow.
+- [x] Add a review step showing selected pieces and a clear confirmation action before creating a cycle.
 - [ ] Add a Return session document with expected items, returned items, started/finished times, and operator notes.
 - [x] Add an explicit `needs_review` outcome instead of forcing a false returned/missing decision.
 - [ ] Add tests for partial return, duplicate scans, retry after network loss, and session completion.
